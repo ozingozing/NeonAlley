@@ -7,6 +7,12 @@ struct VSOut
     float2 uv : TEXCOORD0;
 };
 
+cbuffer ToneMapBuffer : register(b0)
+{
+    float exposure;
+    float3 padding;
+};
+
 VSOut FullscreenVS(uint id : SV_VertexID)
 {
     VSOut output;
@@ -19,6 +25,8 @@ VSOut FullscreenVS(uint id : SV_VertexID)
 
 float4 ToneMapPS(VSOut input) : SV_TARGET
 {
-    // 2단계: HDR 텍스처를 그대로 복사
-    return sceneTexture.Sample(pointSampler, input.uv);
+    float3 hdr = sceneTexture.Sample(pointSampler, input.uv).rgb;
+    hdr *= exposure;
+    float3 mapped = hdr / (hdr + 1.0);
+    return float4(mapped, 1.0);
 }

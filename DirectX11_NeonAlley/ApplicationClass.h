@@ -18,6 +18,9 @@
 #include "RenderTextureClass.h"
 #include "PositionClass.h"
 #include "TimerClass.h"
+#include "FontClass.h"
+#include "FontShaderClass.h"
+#include "TextClass.h"
 
 
 /////////////
@@ -51,7 +54,7 @@ private:
 private:
     XMFLOAT3 m_camPos;
     float m_yaw, m_pitch;     // 도(degree) 단위
-
+    
 private:
     D3DClass* m_Direct3D;
     CameraClass* m_Camera;
@@ -60,5 +63,15 @@ private:
 	TimerClass* m_Timer;
     RenderTextureClass* m_SceneRT;
 	ToneMapShaderClass* m_ToneMapShader;
+    FontShaderClass* m_FontShader;
+    FontClass* m_Font;
+	TextClass* m_Text;
+    XMMATRIX m_baseViewMatrix;    // 텍스트용 고정 뷰 행렬
+
+
+	// Exposure 관련 변수
+    char  m_exposureText[32];
+    float m_lastExposure;      // 값이 바뀌었는지 확인용
+	float m_exposure;
 };
 #endif

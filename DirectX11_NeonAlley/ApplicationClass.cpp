@@ -13,6 +13,12 @@ ApplicationClass::ApplicationClass()
 	m_Timer = 0;
 	m_SceneRT = 0;
 	m_ToneMapShader = 0;
+	m_FontShader = 0;
+	m_Font = 0;
+	m_Text = 0;
+
+	m_exposure = 1.0f;
+	m_lastExposure = -1.0f;
 }
 
 
@@ -50,11 +56,48 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	// 매 프레임마다 동일한 위치에 텍스트를 렌더링하려면 이 수정되지 않은 뷰 매트릭스가 필요합니다."
 	m_Camera = new CameraClass;
 
+	// 텍스트용 기준 뷰 행렬: 정면을 바라보는 위치에서 한 번만 만들어 저장
+	m_Camera->SetPosition(0.0f, 0.0f, -10.0f);
+	m_Camera->SetRotation(0.0f, 0.0f, 0.0f);
+	m_Camera->Render();
+	m_Camera->GetViewMatrix(m_baseViewMatrix);
+
+	// 그다음 실제 장면용 카메라 위치로
 	m_camPos = XMFLOAT3(-4.0f, 5.0f, -4.0f);
 	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
 	m_Camera->SetRotation(5.f, 45.0f, 0.0f);
 	m_yaw = 45.0f;
 	m_pitch = 15.0f;
+
+	// Create and initialize the font shader object.
+	m_FontShader = new FontShaderClass;
+
+	result = m_FontShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the font shader object.", L"Error", MB_OK);
+		return false;
+	}
+
+	// Create and initialize the font object.
+	m_Font = new FontClass;
+
+	result = m_Font->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), 0);
+	if (!result)
+	{
+		return false;
+	}
+
+
+	sprintf_s(m_exposureText, "Exposure: %.2f", m_exposure);
+	m_Text = new TextClass;
+	result = m_Text->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(),
+		screenWidth, screenHeight, 32, m_Font, m_exposureText, 10, 10, 1.0f, 1.0f, 1.0f);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the text object.", L"Error", MB_OK);
+		return false;
+	}
 
 	// Create and initialize the texture shader object.
 	m_TextureShader = new TextureShaderClass;
@@ -167,6 +210,30 @@ void ApplicationClass::Shutdown()
 		m_TextureShader = 0;
 	}
 
+	// Release the font object.
+	if (m_Font)
+	{
+		m_Font->Shutdown();
+		delete m_Font;
+		m_Font = 0;
+	}
+
+	// Release the font shader object.
+	if (m_FontShader)
+	{
+		m_FontShader->Shutdown();
+		delete m_FontShader;
+		m_FontShader = 0;
+	}
+
+	// Release the text object.
+	if (m_Text)
+	{
+		m_Text->Shutdown();
+		delete m_Text;
+		m_Text = 0;
+	}
+
 	// Release the camera object.
 	if (m_Camera)
 	{
@@ -201,6 +268,17 @@ bool ApplicationClass::Frame(InputClass* Input)
 
 	UpdateCamera(Input);
 
+	if (m_exposure != m_lastExposure)
+	{
+		sprintf_s(m_exposureText, "Exposure: %.2f", m_exposure);
+		result = m_Text->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_exposureText,
+			10, 10, 1.0f, 1.0f, 1.0f);
+		if (!result)
+		{
+			return false;
+		}
+		m_lastExposure = m_exposure;
+	}
 
 	// Update the rotation variable each frame.
 	rotation -= 0.0174532925f * 0.25f;
@@ -252,6 +330,9 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	if (Input->IsKeyDown(DIK_D)) m_camPos.x += right.x * moveSpeed, m_camPos.z += right.z * moveSpeed;
 	if (Input->IsKeyDown(DIK_SPACE)) m_camPos.y += moveSpeed;
 	if (Input->IsKeyDown(DIK_LCONTROL)) m_camPos.y -= moveSpeed;
+	if (Input->IsKeyDown(DIK_Q)) m_exposure -= 0.01f;
+	if (Input->IsKeyDown(DIK_E)) m_exposure += 0.01f;
+	if (m_exposure < 0.0f) m_exposure = 0.0f;
 
 	// 5. 카메라에 적용
 	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
@@ -263,7 +344,7 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 // 반사 및 굴절 렌더 투 텍스처(Render to Texture)를 사용하여 물을 렌더링하는 곳입니다.
 bool ApplicationClass::Render()
 {
-	XMMATRIX worldMatrix, viewMatrix, projectionMatrix, translateMatrix;
+	XMMATRIX worldMatrix, viewMatrix, projectionMatrix, translateMatrix, orthoMatrix;
 	XMFLOAT3 cameraPosition, modelPosition;
 	double angle;
 	float pi, rotation;
@@ -335,11 +416,27 @@ bool ApplicationClass::Render()
 	m_Direct3D->TurnZBufferOff();
 
 	// Tone map the rendered scene.
-	result = m_ToneMapShader->Render(m_Direct3D->GetDeviceContext(), m_SceneRT->GetShaderResourceView());
+	result = m_ToneMapShader->Render(m_Direct3D->GetDeviceContext(), m_exposure, m_SceneRT->GetShaderResourceView());
 	if (!result)
 	{
 		return false;
 	}
+
+	m_Direct3D->GetWorldMatrix(worldMatrix);    // 빌보드 행렬 → 단위 행렬로 되돌리기
+	m_Direct3D->GetOrthoMatrix(orthoMatrix);
+
+	m_Direct3D->EnableAlphaBlending();
+
+	m_Text->Render(m_Direct3D->GetDeviceContext());
+	result = m_FontShader->Render(m_Direct3D->GetDeviceContext(), m_Text->GetIndexCount(),
+		worldMatrix, m_baseViewMatrix, orthoMatrix,
+		m_Font->GetTexture(), m_Text->GetPixelColor());
+	if (!result)
+	{
+		return false;
+	}
+
+	m_Direct3D->TurnZBufferOn();
 
 	// Present the rendered scene to the screen.
 	m_Direct3D->EndScene();

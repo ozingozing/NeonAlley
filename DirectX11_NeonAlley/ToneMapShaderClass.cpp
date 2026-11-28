@@ -5,6 +5,7 @@ ToneMapShaderClass::ToneMapShaderClass()
 	m_vertexShader = 0;
 	m_pixelShader = 0;
 	m_sampleState = 0;
+	m_toneMapBuffer = 0;
 }
 
 ToneMapShaderClass::ToneMapShaderClass(const ToneMapShaderClass&)
@@ -52,12 +53,12 @@ void ToneMapShaderClass::Shutdown()
 	return;
 }
 
-bool ToneMapShaderClass::Render(ID3D11DeviceContext* deviceContext, ID3D11ShaderResourceView* sceneTexture)
+bool ToneMapShaderClass::Render(ID3D11DeviceContext* deviceContext, float exposure, ID3D11ShaderResourceView* sceneTexture)
 {
 	bool result;
 
 	// 렌더링에 사용할 셰이더 매개변수를 설정합니다.
-	result = SetShaderParameters(deviceContext, sceneTexture);
+	result = SetShaderParameters(deviceContext, exposure, sceneTexture);
 	if (!result)
 	{
 		return false;
@@ -77,6 +78,7 @@ bool ToneMapShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	ID3D10Blob* pixelShaderBuffer;
 	// 이 함수에서 설정될 텍스처 샘플러의 설명을 담을 새로운 변수입니다.
 	D3D11_SAMPLER_DESC samplerDesc;
+	D3D11_BUFFER_DESC toneMapBufferDesc;
 
 	errorMessage = 0;
 	vertexShaderBuffer = 0;
@@ -162,11 +164,31 @@ bool ToneMapShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 		return false;
 	}
 
+	toneMapBufferDesc.Usage = D3D11_USAGE_DYNAMIC;
+	toneMapBufferDesc.ByteWidth = sizeof(ToneMapBufferType);
+	toneMapBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	toneMapBufferDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+	toneMapBufferDesc.MiscFlags = 0;
+	toneMapBufferDesc.StructureByteStride = 0;
+
+	// 톤 맵 상수 버퍼를 생성합니다.
+	result = device->CreateBuffer(&toneMapBufferDesc, NULL, &m_toneMapBuffer);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
 	return true;
 }
 
 void ToneMapShaderClass::ShutdownShader()
 {
+	if(m_toneMapBuffer)
+	{
+		m_toneMapBuffer->Release();
+		m_toneMapBuffer = 0;
+	}
+
 	if (m_sampleState)
 	{
 		m_sampleState->Release();
@@ -225,8 +247,30 @@ void ToneMapShaderClass::OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND
 	return;
 }
 
-bool ToneMapShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext, ID3D11ShaderResourceView* texture)
+bool ToneMapShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext, float exposure, ID3D11ShaderResourceView* texture)
 {
+	HRESULT result;
+	D3D11_MAPPED_SUBRESOURCE mappedResource;
+	ToneMapBufferType* dataPtr;
+
+	result = deviceContext->Map(m_toneMapBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	// 톤 맵 상수 버퍼에 대한 포인터를 가져옵니다.
+	dataPtr = (ToneMapBufferType*)mappedResource.pData;
+
+	// 톤 맵 상수 버퍼에 데이터를 복사합니다.
+	dataPtr->exposure = exposure;
+
+	// 버퍼의 매핑을 해제합니다.
+	deviceContext->Unmap(m_toneMapBuffer, 0);
+
+	// 톤 맵 상수 버퍼를 픽셀 셰이더에 설정합니다.
+	deviceContext->PSSetConstantBuffers(0, 1, &m_toneMapBuffer);
+
 	// SetShaderParameters 함수는 이제 픽셀 셰이더에 텍스처를 설정하는 기능을 포함하도록 이전 튜토리얼에서 수정되었습니다.
 	// 픽셀 셰이더에 셰이더 텍스처 리소스를 설정합니다.
 	deviceContext->PSSetShaderResources(0, 1, &texture);
