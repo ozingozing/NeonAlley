@@ -125,6 +125,8 @@ bool ModelClass::InitializeModel(ID3D11Device* device, ID3D11DeviceContext* devi
 	{
 		return false;
 	}
+
+	return true;
 }
 
 bool ModelClass::ProcessTextures(ID3D11Device* device, ID3D11DeviceContext* deviceContext, const std::vector<char*>& filenames)

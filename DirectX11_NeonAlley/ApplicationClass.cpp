@@ -8,8 +8,7 @@ ApplicationClass::ApplicationClass()
 {
 	m_Direct3D = 0;
 	m_Camera = 0;
-	m_FloorModel = 0;
-	m_BillboardModel = 0;
+	m_Cube = 0;
 	m_Timer = 0;
 	m_SceneRT = 0;
 	m_ToneMapShader = 0;
@@ -63,11 +62,11 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	m_Camera->GetViewMatrix(m_baseViewMatrix);
 
 	// 그다음 실제 장면용 카메라 위치로
-	m_camPos = XMFLOAT3(-4.0f, 5.0f, -4.0f);
+	m_camPos = XMFLOAT3(0.0f, 1.7f, -9.0f);   // 골목 입구, 눈높이 1.7m
 	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(5.f, 45.0f, 0.0f);
-	m_yaw = 45.0f;
-	m_pitch = 15.0f;
+	m_Camera->SetRotation(0.0f, 0.0f, 0.0f);
+	m_yaw = 0.0f;     // +z 방향(골목 안쪽)을 바라봄
+	m_pitch = 0.0f;
 
 	// Create and initialize the font shader object.
 	m_FontShader = new FontShaderClass;
@@ -109,33 +108,32 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
-	// Set the filenames for the floor model object.
-	strcpy_s(modelFilename, "../Resource/floor.txt");
-	strcpy_s(textureFilename1, "../Resource/grid01.tga");
-
-	// Create and initialize the floor model object.
-	m_FloorModel = new ModelClass;
-
-	result = m_FloorModel->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), modelFilename, textureFilename1);
-	if (!result)
-	{
-		MessageBox(hwnd, L"Could not initialize the floor model object.", L"Error", MB_OK);
-		return false;
-	}
-
-	// Set the filenames for the billboard model object.
-	strcpy_s(modelFilename, "../Resource/square.txt");
+	// Set the filenames for the cube model object.
+	strcpy_s(modelFilename, "../Resource/cube.txt");
 	strcpy_s(textureFilename1, "../Resource/stone01.tga");
 
-	// Create and initialize the billboard model object.
-	m_BillboardModel = new ModelClass;
-
-	result = m_BillboardModel->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), modelFilename, textureFilename1);
+	// Create and initialize the cube model object.
+	m_Cube = new ModelClass;
+	result = m_Cube->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), modelFilename, textureFilename1);
 	if (!result)
 	{
-		MessageBox(hwnd, L"Could not initialize the billboard model object.", L"Error", MB_OK);
+		MessageBox(hwnd, L"Could not initialize the cube model object.", L"Error", MB_OK);
 		return false;
 	}
+
+	// ===== 골목 배치 =====
+	// 골목은 z축을 따라 길게(-10 ~ 10), 폭은 x = -3 ~ 3
+	//                    모델     위치(x, y, z)                    크기(절반값)                     Y회전
+	// 바닥: 두께 0.1을 y=0 아래로 깔아서 윗면이 정확히 y=0
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(0.0f, -0.05f,  0.0f), XMFLOAT3(3.5f, 0.05f, 10.0f),  0.0f });
+	// 벽: 높이 8m(절반 4), 두께 0.5m(절반 0.25). 안쪽 면이 x = ±3에 오도록 중심을 ±3.25에
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-3.25f, 4.0f,   0.0f), XMFLOAT3(0.25f, 4.0f,  10.0f),  0.0f });
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(3.25f, 4.0f,   0.0f), XMFLOAT3(0.25f, 4.0f,  10.0f),  0.0f });
+	// 박스: y = 크기의 절반 → 아래 면이 바닥에 닿음
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-2.2f,  0.5f,   2.0f), XMFLOAT3(0.5f,  0.5f,  0.5f),  15.0f });
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-2.4f,  0.35f,  3.3f), XMFLOAT3(0.35f, 0.35f, 0.35f), -20.0f });
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.3f,  0.6f,  -3.0f), XMFLOAT3(0.6f,  0.6f,  0.6f),  40.0f });
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.2f,  1.5f,  -3.2f), XMFLOAT3(0.3f,  0.3f,  0.3f),  25.0f });
 
 	// Create and initialize the render to texture object.
 	m_SceneRT = new RenderTextureClass;
@@ -186,20 +184,12 @@ void ApplicationClass::Shutdown()
 		m_SceneRT = 0;
 	}
 
-	// Release the billboard model object.
-	if (m_BillboardModel)
+	// Release the cube model object.
+	if (m_Cube)
 	{
-		m_BillboardModel->Shutdown();
-		delete m_BillboardModel;
-		m_BillboardModel = 0;
-	}
-
-	// Release the floor model object.
-	if (m_FloorModel)
-	{
-		m_FloorModel->Shutdown();
-		delete m_FloorModel;
-		m_FloorModel = 0;
+		m_Cube->Shutdown();
+		delete m_Cube;
+		m_Cube = 0;
 	}
 
 	// Release the texture shader object.
@@ -358,10 +348,7 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 // 반사 및 굴절 렌더 투 텍스처(Render to Texture)를 사용하여 물을 렌더링하는 곳입니다.
 bool ApplicationClass::Render()
 {
-	XMMATRIX worldMatrix, viewMatrix, projectionMatrix, translateMatrix, orthoMatrix;
-	XMFLOAT3 cameraPosition, modelPosition;
-	double angle;
-	float pi, rotation;
+	XMMATRIX worldMatrix, viewMatrix, projectionMatrix, orthoMatrix;
 	bool result;
 
 	// Clear the buffers to begin the scene.
@@ -376,51 +363,25 @@ bool ApplicationClass::Render()
 	m_Camera->GetViewMatrix(viewMatrix);
 	m_Direct3D->GetProjectionMatrix(projectionMatrix);
 
-	// Put the floor model vertex and index buffers on the graphics pipeline to prepare them for drawing.
-	m_FloorModel->Render(m_Direct3D->GetDeviceContext());
-
-	result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(), m_FloorModel->GetIndexCount(), worldMatrix, viewMatrix, projectionMatrix, m_FloorModel->GetTexture());
-	if (!result)
+	// 장면 오브젝트를 하나씩 그리기
+	for (const SceneObject& obj : m_sceneObjects)
 	{
-		return false;
+		XMMATRIX scaleMatrix = XMMatrixScaling(obj.scale.x, obj.scale.y, obj.scale.z);
+		XMMATRIX rotationMatrix = XMMatrixRotationY(XMConvertToRadians(obj.rotationY));
+		XMMATRIX moveMatrix = XMMatrixTranslation(obj.position.x, obj.position.y, obj.position.z);
+		worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;
+
+		obj.model->Render(m_Direct3D->GetDeviceContext());
+		result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
+			obj.model->GetIndexCount(),
+			worldMatrix, viewMatrix, projectionMatrix,
+			obj.model->GetTexture());
+		if (!result)
+		{
+			return false;
+		}
 	}
-
-	// Get the position of the camera.
-	cameraPosition = m_Camera->GetPosition();
-
-	// Set the position of the billboard model.
-	modelPosition.x = 0.0f;
-	modelPosition.y = 1.5f;
-	modelPosition.z = 0.0f;
-
-	// 아크탄젠트(atan2) 함수를 사용하여 빌보드 모델이 현재 카메라 위치를 바라보도록 적용할 회전 각도를 계산합니다.
-	pi = 3.14159265358979323846f;
-	angle = atan2(modelPosition.x - cameraPosition.x, modelPosition.z - cameraPosition.z) * (180.0f / pi);
-
-	// 회전 각도를 라디안(Radian) 단위로 변환합니다.
-	rotation = (float)angle * 0.0174532925f;
-
-	// 월드 매트릭스를 사용하여 원점에서 빌보드의 회전을 설정합니다.
-	worldMatrix = XMMatrixRotationY(rotation);
-
-	// 빌보드 모델의 평행이동(Translation) 매트릭스를 설정합니다.
-	translateMatrix = XMMatrixTranslation(modelPosition.x, modelPosition.y, modelPosition.z);
-
-	// 마지막으로 회전 매트릭스와 평행이동 매트릭스를 결합하여 빌보드 모델의 최종 월드 매트릭스를 생성합니다.
-	worldMatrix = XMMatrixMultiply(worldMatrix, translateMatrix);
-
-	// 그리기를 준비하기 위해 빌보드 모델의 버텍스 및 인덱스 버퍼를 그래픽 파이프라인에 올립니다.
-	m_BillboardModel->Render(m_Direct3D->GetDeviceContext());
-
-	result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
-		m_BillboardModel->GetIndexCount(),
-		worldMatrix, viewMatrix, projectionMatrix,
-		m_BillboardModel->GetTexture());
-	if (!result)
-	{
-		return false;
-	}
-
+	
 	// ===== 전체 화면 패스: HDR 텍스처 → 백버퍼 =====
 	// 그릴 곳을 다시 백버퍼로 되돌리고 뷰포트도 화면 크기로 되돌립니다.
 	m_Direct3D->SetBackBufferRenderTarget();
