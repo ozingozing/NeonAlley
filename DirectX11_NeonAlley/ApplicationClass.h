@@ -73,5 +73,9 @@ private:
     char  m_exposureText[32];
     float m_lastExposure;      // 값이 바뀌었는지 확인용
 	float m_exposure;
+    bool  m_toneMapEnabled = true;    // 톤매핑 켜짐 여부 (시작은 켠 상태)
+    bool  m_prevToggleKey = false;   // 이전 프레임에 T가 눌려 있었는지
+	bool  m_gammaEnabled = true;      // 감마 보정 켜짐 여부 (시작은 켠 상태)
+	bool  m_prevGammaKey = false;    // 이전 프레임에 G가 눌려 있었는지
 };
 #endif

@@ -10,7 +10,9 @@ struct VSOut
 cbuffer ToneMapBuffer : register(b0)
 {
     float exposure;
-    float3 padding;
+    float toneMapEnabled;
+    float gammaEnabled; // 새로 추가 (padding 한 칸을 씀)
+    float padding; // 남은 한 칸
 };
 
 VSOut FullscreenVS(uint id : SV_VertexID)
@@ -25,8 +27,13 @@ VSOut FullscreenVS(uint id : SV_VertexID)
 
 float4 ToneMapPS(VSOut input) : SV_TARGET
 {
-    float3 hdr = sceneTexture.Sample(pointSampler, input.uv).rgb;
-    hdr *= exposure;
-    float3 mapped = hdr / (hdr + 1.0);
+    float3 hdr = sceneTexture.Sample(pointSampler, input.uv).rgb * exposure;
+    
+    float3 mapped = (toneMapEnabled > 0.5) ? hdr / (1.0 + hdr) // 톤매핑
+                                           : saturate(hdr); // 그냥 자르기
+    
+    // 선형(Linear) -> sRGB 감마 인코딩 (지수로 1.0 / 2.2 제곱)
+    mapped = gammaEnabled > 0.5 ? pow(max(mapped, 0.0), 1.0 / 2.2) : mapped;
+    
     return float4(mapped, 1.0);
 }

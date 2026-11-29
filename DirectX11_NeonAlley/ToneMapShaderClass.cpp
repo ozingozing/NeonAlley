@@ -53,12 +53,12 @@ void ToneMapShaderClass::Shutdown()
 	return;
 }
 
-bool ToneMapShaderClass::Render(ID3D11DeviceContext* deviceContext, float exposure, ID3D11ShaderResourceView* sceneTexture)
+bool ToneMapShaderClass::Render(ID3D11DeviceContext* deviceContext, float exposure, bool exposureEnable, bool gammaEnable, ID3D11ShaderResourceView* sceneTexture)
 {
 	bool result;
 
 	// 렌더링에 사용할 셰이더 매개변수를 설정합니다.
-	result = SetShaderParameters(deviceContext, exposure, sceneTexture);
+	result = SetShaderParameters(deviceContext, exposure, exposureEnable, gammaEnable, sceneTexture);
 	if (!result)
 	{
 		return false;
@@ -247,7 +247,7 @@ void ToneMapShaderClass::OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND
 	return;
 }
 
-bool ToneMapShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext, float exposure, ID3D11ShaderResourceView* texture)
+bool ToneMapShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext, float exposure, bool exposureEnable, bool gammaEnable, ID3D11ShaderResourceView* texture)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -264,6 +264,8 @@ bool ToneMapShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 
 	// 톤 맵 상수 버퍼에 데이터를 복사합니다.
 	dataPtr->exposure = exposure;
+	dataPtr->toneMapEnable = exposureEnable ? 1.0f : 0.0f;
+	dataPtr->gammaEnable = gammaEnable ? 1.0f : 0.0f;
 
 	// 버퍼의 매핑을 해제합니다.
 	deviceContext->Unmap(m_toneMapBuffer, 0);

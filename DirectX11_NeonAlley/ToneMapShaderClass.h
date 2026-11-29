@@ -13,7 +13,9 @@ public:
     struct ToneMapBufferType
     {
 		float exposure;
-        XMFLOAT3 padding;
+		float toneMapEnable;    
+        float gammaEnable;   // HLSL과 같은 순서
+        float padding;       // XMFLOAT2 → float 하나
     };
 
     ToneMapShaderClass();
@@ -22,7 +24,7 @@ public:
 
     bool Initialize(ID3D11Device* device, HWND hwnd);
     void Shutdown();
-    bool Render(ID3D11DeviceContext* context, float exposure, ID3D11ShaderResourceView* sceneTexture);
+    bool Render(ID3D11DeviceContext* context, float exposure, bool exposureEnable, bool gammaEnable, ID3D11ShaderResourceView* sceneTexture);
 
 private:
     bool InitializeShader(ID3D11Device*, HWND, WCHAR* vsFilename, WCHAR* psFilename);
@@ -30,7 +32,7 @@ private:
     void OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND hwnd, WCHAR* shaderFilename);
 
     // 셰이더에 매개변수를 설정하는 함수
-    bool SetShaderParameters(ID3D11DeviceContext*, float, ID3D11ShaderResourceView*);
+    bool SetShaderParameters(ID3D11DeviceContext*, float, bool, bool, ID3D11ShaderResourceView*);
     // 셰이더를 사용하여 렌더링하는 함수
     void RenderShader(ID3D11DeviceContext*);
 

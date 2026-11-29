@@ -334,6 +334,20 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	if (Input->IsKeyDown(DIK_E)) m_exposure += 0.01f;
 	if (m_exposure < 0.0f) m_exposure = 0.0f;
 
+	bool toggleKey = Input->IsKeyDown(DIK_T);
+	if (toggleKey && !m_prevToggleKey)
+	{
+		m_toneMapEnabled = !m_toneMapEnabled;
+	}
+	m_prevToggleKey = toggleKey;
+
+	bool gammaKey = Input->IsKeyDown(DIK_G);
+	if (gammaKey && !m_prevGammaKey)
+	{
+		m_gammaEnabled = !m_gammaEnabled;
+	}
+	m_prevGammaKey = gammaKey;
+
 	// 5. 카메라에 적용
 	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
 	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
@@ -381,7 +395,7 @@ bool ApplicationClass::Render()
 
 	// 아크탄젠트(atan2) 함수를 사용하여 빌보드 모델이 현재 카메라 위치를 바라보도록 적용할 회전 각도를 계산합니다.
 	pi = 3.14159265358979323846f;
-	angle = atan2(modelPosition.x - cameraPosition.x, modelPosition.y - cameraPosition.z) * (180.0f / pi);
+	angle = atan2(modelPosition.x - cameraPosition.x, modelPosition.z - cameraPosition.z) * (180.0f / pi);
 
 	// 회전 각도를 라디안(Radian) 단위로 변환합니다.
 	rotation = (float)angle * 0.0174532925f;
@@ -416,7 +430,12 @@ bool ApplicationClass::Render()
 	m_Direct3D->TurnZBufferOff();
 
 	// Tone map the rendered scene.
-	result = m_ToneMapShader->Render(m_Direct3D->GetDeviceContext(), m_exposure, m_SceneRT->GetShaderResourceView());
+	result = m_ToneMapShader->Render(
+		m_Direct3D->GetDeviceContext(),
+		m_exposure,
+		m_toneMapEnabled,
+		m_gammaEnabled,
+		m_SceneRT->GetShaderResourceView());
 	if (!result)
 	{
 		return false;
@@ -436,6 +455,7 @@ bool ApplicationClass::Render()
 		return false;
 	}
 
+	m_Direct3D->DisableAlphaBlending();  // 텍스트용으로 켠 블렌딩을 되돌림
 	m_Direct3D->TurnZBufferOn();
 
 	// Present the rendered scene to the screen.

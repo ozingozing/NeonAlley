@@ -103,9 +103,6 @@ float4 LightPixelShader(PixelInputType input) : SV_TARGET
         color += (diffuseColor * lightIntensity);
     }
 
-    // Saturate the final light color.
-    color = saturate(color);
-
     // Multiply the texture pixel and the final diffuse color to get the final pixel color result.
     color = color * textureColor;
 

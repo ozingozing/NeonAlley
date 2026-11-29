@@ -78,5 +78,8 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     // 폴리곤 면의 해당 위치에 표시될 최종 픽셀 값을 추출합니다.
     textureColor = shaderTexture.Sample(SampleType, input.tex);
 
+    // 선형 디코드
+    textureColor.rgb = pow(textureColor.rgb, 2.2);
+    
     return textureColor;
 }
