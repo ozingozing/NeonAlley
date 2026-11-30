@@ -20,6 +20,7 @@
 #include "FontClass.h"
 #include "FontShaderClass.h"
 #include "TextClass.h"
+#include "NeonShaderClass.h"
 
 #include <vector>
 
@@ -39,57 +40,70 @@ const float SCREEN_NEAR = 0.3f;
 class ApplicationClass
 {
 public:
-    // 장면에 놓을 물체 하나. 모양(model)은 공유하고, 놓는 방법만 각자 가진다
-    struct SceneObject
-    {
-        ModelClass* model;     // 어떤 모양을 그릴지 (여러 오브젝트가 같은 모델을 가리켜도 됨)
-        XMFLOAT3    position;  // 놓을 위치
-        XMFLOAT3    scale;     // 크기 (Cube.txt는 -1~1이라 "원하는 크기의 절반"을 넣는다)
-        float       rotationY; // Y축 회전, 도(degree) 단위
-        XMFLOAT2    uvTiling;  // UV 반복 횟수
-    };
+	// 장면에 놓을 물체 하나. 모양(model)은 공유하고, 놓는 방법만 각자 가진다
+	struct SceneObject
+	{
+		ModelClass* model;     // 어떤 모양을 그릴지 (여러 오브젝트가 같은 모델을 가리켜도 됨)
+		XMFLOAT3    position;  // 놓을 위치
+		XMFLOAT3    scale;     // 크기 (Cube.txt는 -1~1이라 "원하는 크기의 절반"을 넣는다)
+		float       rotationY; // Y축 회전, 도(degree) 단위
+		XMFLOAT2    uvTiling;  // UV 반복 횟수
+	};
+
+	// 네온 하나. 모델은 항상 m_Cube라서 넣지 않고, 대신 색과 밝기를 가진다
+	struct NeonObject
+	{
+		XMFLOAT3 position;   // 중심
+		XMFLOAT3 scale;      // 절반 크기
+		float    rotationY;  // 도 단위 (나중에 비스듬한 간판용)
+		XMFLOAT3 color;      // 0~1 선형 색 (코드에 쓰는 숫자라 디코드 안 함)
+		float    intensity;  // 밝기 배율. 1보다 크면 HDR 텍스처에 1을 넘는 값이 들어간다
+	};
 
 public:
-    ApplicationClass();
-    ApplicationClass(const ApplicationClass&);
-    ~ApplicationClass();
+	ApplicationClass();
+	ApplicationClass(const ApplicationClass&);
+	~ApplicationClass();
 
-    bool Initialize(int, int, HWND);
-    void Shutdown();
-    bool Frame(InputClass*);
-
-private:
-    bool IsKeyDown(unsigned char key);
-    bool Render();
-    void UpdateCamera(InputClass* Input);
+	bool Initialize(int, int, HWND);
+	void Shutdown();
+	bool Frame(InputClass*);
 
 private:
-    XMFLOAT3 m_camPos;
-    float m_yaw, m_pitch;     // 도(degree) 단위
-    
+	bool IsKeyDown(unsigned char key);
+	bool Render();
+	void UpdateCamera(InputClass* Input);
+
 private:
-    D3DClass* m_Direct3D;
-    CameraClass* m_Camera;
+	XMFLOAT3 m_camPos;
+	float m_yaw, m_pitch;     // 도(degree) 단위
+
+private:
+	D3DClass* m_Direct3D;
+	CameraClass* m_Camera;
 	TextureShaderClass* m_TextureShader;
-    ModelClass* m_Cube;
-    std::vector<SceneObject> m_sceneObjects;   // 골목에 놓을 물체 목록
-    TimerClass* m_Timer;
-    RenderTextureClass* m_SceneRT;
+	ModelClass* m_Cube;
+	std::vector<SceneObject> m_sceneObjects;   // 골목에 놓을 물체 목록
+	std::vector<NeonObject>  m_neonObjects;    // 네온 목록 (NeonShader로 따로 그림)
+	TimerClass* m_Timer;
+	RenderTextureClass* m_SceneRT;
 	ToneMapShaderClass* m_ToneMapShader;
-    
+	NeonShaderClass* m_NeonShader;
+
 	// 텍스트 렌더링용 객체들
-    FontShaderClass* m_FontShader;
-    FontClass* m_Font;
+	FontShaderClass* m_FontShader;
+	FontClass* m_Font;
 	TextClass* m_Text;
-    XMMATRIX m_baseViewMatrix;    // 텍스트용 고정 뷰 행렬
+	XMMATRIX m_baseViewMatrix;    // 텍스트용 고정 뷰 행렬
 
 	// Exposure 관련 변수
-    char  m_exposureText[32];
-    float m_lastExposure;      // 값이 바뀌었는지 확인용
+	char  m_exposureText[32];
+	float m_lastExposure;      // 값이 바뀌었는지 확인용
 	float m_exposure;
-    bool  m_toneMapEnabled = true;    // 톤매핑 켜짐 여부 (시작은 켠 상태)
-    bool  m_prevToggleKey = false;   // 이전 프레임에 T가 눌려 있었는지
+	bool  m_toneMapEnabled = true;    // 톤매핑 켜짐 여부 (시작은 켠 상태)
+	bool  m_prevToggleKey = false;   // 이전 프레임에 T가 눌려 있었는지
 	bool  m_gammaEnabled = true;      // 감마 보정 켜짐 여부 (시작은 켠 상태)
 	bool  m_prevGammaKey = false;    // 이전 프레임에 G가 눌려 있었는지
 };
+
 #endif

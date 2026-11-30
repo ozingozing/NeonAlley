@@ -12,6 +12,7 @@ ApplicationClass::ApplicationClass()
 	m_Timer = 0;
 	m_SceneRT = 0;
 	m_ToneMapShader = 0;
+	m_NeonShader = 0;
 	m_FontShader = 0;
 	m_Font = 0;
 	m_Text = 0;
@@ -126,7 +127,6 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	// 범위를 SceneObject로 바꾸는 공식:  위치 = (최소 + 최대) / 2,  크기 = (최대 - 최소) / 2
 	// 건물 깊이는 6m로 통일: 왼쪽 x = -9 ~ -3 (중심 -6), 오른쪽 x = 3 ~ 9 (중심 6)
 	//                         모델     위치(x, y, z)                       크기(절반값)                      Y회전
-
 	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(0.0f, -0.05f,   7.0f),  XMFLOAT3(30.0f, 0.05f, 21.0f), 0.0f, XMFLOAT2(30.0f, 21.0f) });
 
 	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-6.0f,  6.0f,   -9.0f),  XMFLOAT3(3.0f, 6.0f,  3.0f),   0.0f, XMFLOAT2(3.0f,  6.0f) });	// A
@@ -150,6 +150,20 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.1f,  0.6f,    1.0f),  XMFLOAT3(0.6f,  0.6f,  0.6f),  40.0f, XMFLOAT2(0.6f,  0.6f) });
 	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.1f,  1.5f,    0.9f),  XMFLOAT3(0.3f,  0.3f,  0.3f),  25.0f, XMFLOAT2(0.3f,  0.3f) });
 
+	// ===== 네온 =====
+			// 벽 띠: 두께 0.1 (x 절반 0.05), 높이 0.2 (y 절반 0.1). 안쪽 면에서 5cm 띄움 → 왼쪽 x = -2.9, 오른쪽 x = 2.9
+	const XMFLOAT3 pink(1.0f, 0.2f, 0.6f);
+	const XMFLOAT3 cyan(0.2f, 0.8f, 1.0f);
+	const XMFLOAT3 orange(1.0f, 0.45f, 0.1f);
+
+	//                       위치(x, y, z)                    크기(절반값)                 Y회전  색      밝기
+	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 3.0f, -3.25f), XMFLOAT3(0.05f, 0.1f, 1.75f), 0.0f, pink,   4.0f });  // B: z -5 ~ -1.5
+	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 4.0f,  9.0f),  XMFLOAT3(0.05f, 0.1f, 2.0f),  0.0f, cyan,   4.0f });  // D: z 7 ~ 11
+	m_neonObjects.push_back({ XMFLOAT3(2.9f, 3.5f, -8.0f),  XMFLOAT3(0.05f, 0.1f, 3.0f),  0.0f, cyan,   4.0f });  // E: z -11 ~ -5
+	m_neonObjects.push_back({ XMFLOAT3(2.9f, 5.0f,  7.5f),  XMFLOAT3(0.05f, 0.1f, 3.5f),  0.0f, pink,   4.0f });  // G: z 4 ~ 11
+	// F 간판: 벽(x = 3)에서 골목 쪽으로 튀어나온 판. x 1.8 ~ 3.0, y 2.6 ~ 3.8, 두께 0.1 (z 절반 0.05)
+	m_neonObjects.push_back({ XMFLOAT3(2.4f, 3.2f, -1.5f),  XMFLOAT3(0.6f,  0.6f, 0.05f), 0.0f, orange, 4.0f });  // F
+
 	// Create and initialize the render to texture object.
 	m_SceneRT = new RenderTextureClass;
 	result = m_SceneRT->Initialize(m_Direct3D->GetDevice(), screenWidth, screenHeight, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
@@ -168,6 +182,14 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+	m_NeonShader = new NeonShaderClass;
+	result = m_NeonShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the neon shader object.", L"Error", MB_OK);
+		return false;
+	}
+
 	// Create and initialize the timer object.
 	m_Timer = new TimerClass;
 	m_Timer->Initialize();
@@ -183,6 +205,13 @@ void ApplicationClass::Shutdown()
 	{
 		delete m_Timer;
 		m_Timer = 0;
+	}
+
+	if (m_NeonShader)
+	{
+		m_NeonShader->Shutdown();
+		delete m_NeonShader;
+		m_NeonShader = 0;
 	}
 
 	if (m_ToneMapShader)
@@ -396,7 +425,27 @@ bool ApplicationClass::Render()
 			return false;
 		}
 	}
-	
+
+	// ===== 네온: 같은 HDR 텍스처에, 깊이 버퍼 켠 상태로 (건물에 가려질 땐 가려지게) =====
+	m_Cube->Render(m_Direct3D->GetDeviceContext());   // 전부 m_Cube라서 버퍼는 한 번만 올려도 됨
+	for (const NeonObject& neon : m_neonObjects)
+	{
+		XMMATRIX scaleMatrix = XMMatrixScaling(neon.scale.x, neon.scale.y, neon.scale.z);
+		XMMATRIX rotationMatrix = XMMatrixRotationY(XMConvertToRadians(neon.rotationY));
+		XMMATRIX moveMatrix = XMMatrixTranslation(neon.position.x, neon.position.y, neon.position.z);
+		worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;   // S × R × T
+
+		result = m_NeonShader->Render(m_Direct3D->GetDeviceContext(),
+			m_Cube->GetIndexCount(),
+			worldMatrix, viewMatrix, projectionMatrix,
+			nullptr,                 // 텍스처 인자: 네온은 안 씀
+			neon.color, neon.intensity);
+		if (!result)
+		{
+			return false;
+		}
+	}
+
 	// ===== 전체 화면 패스: HDR 텍스처 → 백버퍼 =====
 	// 그릴 곳을 다시 백버퍼로 되돌리고 뷰포트도 화면 크기로 되돌립니다.
 	m_Direct3D->SetBackBufferRenderTarget();
