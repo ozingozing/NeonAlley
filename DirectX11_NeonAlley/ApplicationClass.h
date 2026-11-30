@@ -58,6 +58,7 @@ public:
 		float    rotationY;  // 도 단위 (나중에 비스듬한 간판용)
 		XMFLOAT3 color;      // 0~1 선형 색 (코드에 쓰는 숫자라 디코드 안 함)
 		float    intensity;  // 밝기 배율. 1보다 크면 HDR 텍스처에 1을 넘는 값이 들어간다
+		ID3D11ShaderResourceView* mask; // 네온 모양 마스크 텍스처 (튜브, 간판 등)
 	};
 
 public:
@@ -95,6 +96,8 @@ private:
 	FontClass* m_Font;
 	TextClass* m_Text;
 	XMMATRIX m_baseViewMatrix;    // 텍스트용 고정 뷰 행렬
+	TextureClass* m_neonTubeTexture;	// 네온 튜브 텍스처
+	TextureClass* m_neonSignTexture;	// 네온 간판 텍스처
 
 	// Exposure 관련 변수
 	char  m_exposureText[32];

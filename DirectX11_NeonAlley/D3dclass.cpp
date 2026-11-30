@@ -20,6 +20,10 @@ D3DClass::D3DClass()
 	// Set the two new blending states to null.
 	m_alphaEnableBlendingState = 0;
 	m_alphaDisableBlendingState = 0;
+
+	// Set the two new additive blending states to null.
+	m_additiveEnableBlendingState = 0;
+	m_additiveDisableBlendingState = 0;
 }
 
 
@@ -56,6 +60,8 @@ bool D3DClass::Initialize(int screenWidth, int screenHeight, bool vsync, HWND hw
 	D3D11_DEPTH_STENCIL_DESC depthDisabledStencilDesc;
 	// 두 가지 새로운 혼합 상태를 설정하기 위한 새로운 설명 변수가 추가되었습니다.
 	D3D11_BLEND_DESC blendStateDescription;
+	// 가산 블렌딩을 위한 새로운 혼합 상태를 설정하기 위한 새로운 설명 변수가 추가되었습니다.
+	D3D11_BLEND_DESC additiveBlendStateDescription;
 
 
 	// vsync(Vertical Synchronization 수직동기화) 설정을 저장합니다.
@@ -581,6 +587,33 @@ bool D3DClass::Initialize(int screenWidth, int screenHeight, bool vsync, HWND hw
 		return false;
 	}
 
+	// 가산 블렌딩 활성화 설정
+	ZeroMemory(&additiveBlendStateDescription, sizeof(D3D11_BLEND_DESC));
+	additiveBlendStateDescription.RenderTarget[0].BlendEnable = TRUE;			// 블렌딩 사용 여부: 예
+	additiveBlendStateDescription.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;	// 소스 블렌드 인자: 원본 색상 그대로 사용
+	additiveBlendStateDescription.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;	// 대상 블렌드 인자: 원본 색상 그대로 사용
+	additiveBlendStateDescription.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;	// 블렌딩 연산: 더하기 (Source + Destination)
+	// 알파 채널 자체에 대한 블렌딩 설정
+	additiveBlendStateDescription.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+	additiveBlendStateDescription.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ZERO;
+	additiveBlendStateDescription.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+	// 렌더 타깃 쓰기 마스크 설정 (0x0f는 RGBA 모든 채널에 쓰기를 허용한다는 의미)
+	additiveBlendStateDescription.RenderTarget[0].RenderTargetWriteMask = 0x0f;
+
+	result = m_device->CreateBlendState(&additiveBlendStateDescription, &m_additiveEnableBlendingState);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	// 가산 블렌딩 비활성화 설정
+	additiveBlendStateDescription.RenderTarget[0].BlendEnable = FALSE;
+	result = m_device->CreateBlendState(&additiveBlendStateDescription, &m_additiveDisableBlendingState);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
 	return true;
 }
 
@@ -590,6 +623,19 @@ void D3DClass::Shutdown()
 	if (m_swapChain)
 	{
 		m_swapChain->SetFullscreenState(false, NULL);
+	}
+
+	// Release the additive blending states.
+	if (m_additiveEnableBlendingState)
+	{
+		m_additiveEnableBlendingState->Release();
+		m_additiveEnableBlendingState = 0;
+	}
+
+	if (m_additiveDisableBlendingState)
+	{
+		m_additiveDisableBlendingState->Release();
+		m_additiveDisableBlendingState = 0;
 	}
 
 	//Release the two new blending states.
@@ -802,5 +848,31 @@ void D3DClass::DisableAlphaBlending()
 	// Turn off the alpha blending.
 	m_deviceContext->OMSetBlendState(m_alphaDisableBlendingState, blendFactor, 0xffffffff);
 
+	return;
+}
+
+void D3DClass::EnableAdditiveBlending()
+{
+	float blendFactor[4];
+	// Setup the blend factor.
+	blendFactor[0] = 0.0f;
+	blendFactor[1] = 0.0f;
+	blendFactor[2] = 0.0f;
+	blendFactor[3] = 0.0f;
+	// Turn on the additive blending.
+	m_deviceContext->OMSetBlendState(m_additiveEnableBlendingState, blendFactor, 0xffffffff);
+	return;
+}
+
+void D3DClass::DisableAdditiveBlending()
+{
+	float blendFactor[4];
+	// Setup the blend factor.
+	blendFactor[0] = 0.0f;
+	blendFactor[1] = 0.0f;
+	blendFactor[2] = 0.0f;
+	blendFactor[3] = 0.0f;
+	// Turn off the additive blending.
+	m_deviceContext->OMSetBlendState(m_additiveDisableBlendingState, blendFactor, 0xffffffff);
 	return;
 }

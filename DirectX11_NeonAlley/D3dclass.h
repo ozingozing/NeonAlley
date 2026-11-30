@@ -55,6 +55,11 @@ public:
     // 알파 블렌딩을 켜고 끄는 두 가지 새로운 기능이 추가되었습니다.
     void EnableAlphaBlending();
     void DisableAlphaBlending();
+
+	// 가산 블렌딩을 켜고 끄는 두 가지 새로운 기능이 추가되었습니다.
+	void EnableAdditiveBlending();
+	void DisableAdditiveBlending();
+
 private:
     bool m_vsync_enabled;
     int m_videoCardMemory;
@@ -78,6 +83,8 @@ private:
     // 새로운 혼합 상태도 두 가지 추가되었습니다.
     ID3D11BlendState* m_alphaEnableBlendingState;
     ID3D11BlendState* m_alphaDisableBlendingState;
+    ID3D11BlendState* m_additiveEnableBlendingState;
+    ID3D11BlendState* m_additiveDisableBlendingState;
 };
 
 #endif

@@ -7,6 +7,7 @@ NeonShaderClass::NeonShaderClass()
 	m_layout = 0;
 	m_matrixBuffer = 0;
 	m_neonBuffer = 0;
+	m_sampleState = 0;
 }
 
 NeonShaderClass::NeonShaderClass(const NeonShaderClass&)
@@ -19,27 +20,27 @@ NeonShaderClass::~NeonShaderClass()
 
 bool NeonShaderClass::Initialize(ID3D11Device* device, HWND hwnd)
 {
-	// ¼ÎÀÌ´õ ÃÊ±âÈ­ ÄÚµå ÀÛ¼º
+	// ì…°ì´ë” ì´ˆê¸°í™” ì½”ë“œ ìž‘ì„±
 	bool result;
 	wchar_t vsFilename[128];
 	wchar_t psFilename[128];
 	int error;
-	// »õ·Î¿î texture.vs¿Í texture.ps HLSL ÆÄÀÏµéÀÌ ÀÌ ¼ÎÀÌ´õ¸¦ À§ÇØ ·ÎµåµË´Ï´Ù.
-		// ¹öÅØ½º ¼ÎÀÌ´õ ÆÄÀÏ¸íÀ» ¼³Á¤ÇÕ´Ï´Ù.
+	// ìƒˆë¡œìš´ texture.vsì™€ texture.ps HLSL íŒŒì¼ë“¤ì´ ì´ ì…°ì´ë”ë¥¼ ìœ„í•´ ë¡œë“œë©ë‹ˆë‹¤.
+		// ë²„í…ìŠ¤ ì…°ì´ë” íŒŒì¼ëª…ì„ ì„¤ì •í•©ë‹ˆë‹¤.
 	error = wcscpy_s(vsFilename, 128, L"Neon.hlsl");
 	if (error != 0)
 	{
 		return false;
 	}
 
-	// ÇÈ¼¿ ¼ÎÀÌ´õ ÆÄÀÏ¸íÀ» ¼³Á¤ÇÕ´Ï´Ù.
+	// í”½ì…€ ì…°ì´ë” íŒŒì¼ëª…ì„ ì„¤ì •í•©ë‹ˆë‹¤.
 	error = wcscpy_s(psFilename, 128, L"Neon.hlsl");
 	if (error != 0)
 	{
 		return false;
 	}
 
-	// ¹öÅØ½º ¹× ÇÈ¼¿ ¼ÎÀÌ´õ¸¦ ÃÊ±âÈ­ÇÕ´Ï´Ù.
+	// ë²„í…ìŠ¤ ë° í”½ì…€ ì…°ì´ë”ë¥¼ ì´ˆê¸°í™”í•©ë‹ˆë‹¤.
 	result = InitializeShader(device, hwnd, vsFilename, psFilename);
 	if (!result)
 	{
@@ -51,24 +52,30 @@ bool NeonShaderClass::Initialize(ID3D11Device* device, HWND hwnd)
 
 void NeonShaderClass::Shutdown()
 {
-	// ¼ÎÀÌ´õ Á¾·á ÄÚµå ÀÛ¼º
+	// ì…°ì´ë” ì¢…ë£Œ ì½”ë“œ ìž‘ì„±
 	ShutdownShader();
 }
 
-bool NeonShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount, XMMATRIX worldMatrix, XMMATRIX viewMatrix, XMMATRIX projectionMatrix, ID3D11ShaderResourceView* texture, XMFLOAT3 neonColor, float intensity)
+bool NeonShaderClass::Render(ID3D11DeviceContext* deviceContext,
+	int indexCount,
+	XMMATRIX worldMatrix,
+	XMMATRIX viewMatrix,
+	XMMATRIX projectionMatrix,
+	ID3D11ShaderResourceView* texture,
+	XMFLOAT3 neonColor, float intensity)
 {
-	// ¼ÎÀÌ´õ ·»´õ¸µ ÄÚµå ÀÛ¼º
+	// ì…°ì´ë” ë Œë”ë§ ì½”ë“œ ìž‘ì„±
 
 	bool result;
 
-	// ¼ÎÀÌ´õ ¸Å°³º¯¼ö¸¦ ¼³Á¤ÇÕ´Ï´Ù.
+	// ì…°ì´ë” ë§¤ê°œë³€ìˆ˜ë¥¼ ì„¤ì •í•©ë‹ˆë‹¤.
 	result = SetShaderParameters(deviceContext, worldMatrix, viewMatrix, projectionMatrix, texture, neonColor, intensity);
 	if (!result)
 	{
 		return false;
 	}
 
-	// ¼ÎÀÌ´õ¸¦ »ç¿ëÇÏ¿© ÁØºñµÈ ¹öÆÛ¸¦ ·»´õ¸µÇÕ´Ï´Ù.
+	// ì…°ì´ë”ë¥¼ ì‚¬ìš©í•˜ì—¬ ì¤€ë¹„ëœ ë²„í¼ë¥¼ ë Œë”ë§í•©ë‹ˆë‹¤.
 	RenderShader(deviceContext, indexCount);
 
 	return true;
@@ -76,7 +83,7 @@ bool NeonShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount,
 
 bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* vsFilename, WCHAR* psFilename)
 {
-	// ¼ÎÀÌ´õ ÃÊ±âÈ­ ÄÚµå ÀÛ¼º
+	// ì…°ì´ë” ì´ˆê¸°í™” ì½”ë“œ ìž‘ì„±
 	HRESULT result;
 	ID3D10Blob* errorMessage;
 	ID3D10Blob* vertexShaderBuffer;
@@ -85,23 +92,24 @@ bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* v
 	unsigned int numElements;
 	D3D11_BUFFER_DESC matrixBufferDesc;
 	D3D11_BUFFER_DESC neonBufferDesc;
+	D3D11_SAMPLER_DESC samplerDesc;
 
-	// ÀÌ ÇÔ¼ö¿¡¼­ »ç¿ëÇÒ Æ÷ÀÎÅÍµéÀ» null·Î ÃÊ±âÈ­ÇÕ´Ï´Ù.
+	// ì´ í•¨ìˆ˜ì—ì„œ ì‚¬ìš©í•  í¬ì¸í„°ë“¤ì„ nullë¡œ ì´ˆê¸°í™”í•©ë‹ˆë‹¤.
 	errorMessage = 0;
 	vertexShaderBuffer = 0;
 	pixelShaderBuffer = 0;
-	// »õ·Î¿î ÅØ½ºÃ³ ¹öÅØ½º ¹× ÇÈ¼¿ ¼ÎÀÌ´õ¸¦ ·ÎµåÇÕ´Ï´Ù.
-		// ¹öÅØ½º ¼ÎÀÌ´õ ÄÚµå¸¦ ÄÄÆÄÀÏÇÕ´Ï´Ù.
+	// ìƒˆë¡œìš´ í…ìŠ¤ì²˜ ë²„í…ìŠ¤ ë° í”½ì…€ ì…°ì´ë”ë¥¼ ë¡œë“œí•©ë‹ˆë‹¤.
+		// ë²„í…ìŠ¤ ì…°ì´ë” ì½”ë“œë¥¼ ì»´íŒŒì¼í•©ë‹ˆë‹¤.
 	result = D3DCompileFromFile(vsFilename, NULL, NULL, "NeonVertexShader", "vs_5_0", D3D10_SHADER_ENABLE_STRICTNESS, 0,
 		&vertexShaderBuffer, &errorMessage);
 	if (FAILED(result))
 	{
-		// ¼ÎÀÌ´õ ÄÄÆÄÀÏ¿¡ ½ÇÆÐÇÏ¸é ¿À·ù ¸Þ½ÃÁö°¡ ÀÛ¼ºµÇ¾úÀ» °ÍÀÔ´Ï´Ù.
+		// ì…°ì´ë” ì»´íŒŒì¼ì— ì‹¤íŒ¨í•˜ë©´ ì˜¤ë¥˜ ë©”ì‹œì§€ê°€ ìž‘ì„±ë˜ì—ˆì„ ê²ƒìž…ë‹ˆë‹¤.
 		if (errorMessage)
 		{
 			OutputShaderErrorMessage(errorMessage, hwnd, vsFilename);
 		}
-		// ¿À·ù ¸Þ½ÃÁö°¡ ¾øÀ¸¸é ¼ÎÀÌ´õ ÆÄÀÏÀ» Ã£Áö ¸øÇÑ °ÍÀÔ´Ï´Ù.
+		// ì˜¤ë¥˜ ë©”ì‹œì§€ê°€ ì—†ìœ¼ë©´ ì…°ì´ë” íŒŒì¼ì„ ì°¾ì§€ ëª»í•œ ê²ƒìž…ë‹ˆë‹¤.
 		else
 		{
 			MessageBox(hwnd, vsFilename, L"Missing Shader File", MB_OK);
@@ -110,17 +118,17 @@ bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* v
 		return false;
 	}
 
-	// ÇÈ¼¿ ¼ÎÀÌ´õ ÄÚµå¸¦ ÄÄÆÄÀÏÇÕ´Ï´Ù.
+	// í”½ì…€ ì…°ì´ë” ì½”ë“œë¥¼ ì»´íŒŒì¼í•©ë‹ˆë‹¤.
 	result = D3DCompileFromFile(psFilename, NULL, NULL, "NeonPixelShader", "ps_5_0", D3D10_SHADER_ENABLE_STRICTNESS, 0,
 		&pixelShaderBuffer, &errorMessage);
 	if (FAILED(result))
 	{
-		// ¼ÎÀÌ´õ ÄÄÆÄÀÏ¿¡ ½ÇÆÐÇÏ¸é ¿À·ù ¸Þ½ÃÁö°¡ ÀÛ¼ºµÇ¾úÀ» °ÍÀÔ´Ï´Ù.
+		// ì…°ì´ë” ì»´íŒŒì¼ì— ì‹¤íŒ¨í•˜ë©´ ì˜¤ë¥˜ ë©”ì‹œì§€ê°€ ìž‘ì„±ë˜ì—ˆì„ ê²ƒìž…ë‹ˆë‹¤.
 		if (errorMessage)
 		{
 			OutputShaderErrorMessage(errorMessage, hwnd, psFilename);
 		}
-		// ¿À·ù ¸Þ½ÃÁö°¡ ¾øÀ¸¸é ÆÄÀÏÀ» Ã£Áö ¸øÇÑ °ÍÀÔ´Ï´Ù.
+		// ì˜¤ë¥˜ ë©”ì‹œì§€ê°€ ì—†ìœ¼ë©´ íŒŒì¼ì„ ì°¾ì§€ ëª»í•œ ê²ƒìž…ë‹ˆë‹¤.
 		else
 		{
 			MessageBox(hwnd, psFilename, L"Missing Shader File", MB_OK);
@@ -129,14 +137,14 @@ bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* v
 		return false;
 	}
 
-	// ¹öÆÛ·ÎºÎÅÍ ¹öÅØ½º ¼ÎÀÌ´õ¸¦ »ý¼ºÇÕ´Ï´Ù.
+	// ë²„í¼ë¡œë¶€í„° ë²„í…ìŠ¤ ì…°ì´ë”ë¥¼ ìƒì„±í•©ë‹ˆë‹¤.
 	result = device->CreateVertexShader(vertexShaderBuffer->GetBufferPointer(), vertexShaderBuffer->GetBufferSize(), NULL, &m_vertexShader);
 	if (FAILED(result))
 	{
 		return false;
 	}
 
-	// ¹öÆÛ·ÎºÎÅÍ ÇÈ¼¿ ¼ÎÀÌ´õ¸¦ »ý¼ºÇÕ´Ï´Ù.
+	// ë²„í¼ë¡œë¶€í„° í”½ì…€ ì…°ì´ë”ë¥¼ ìƒì„±í•©ë‹ˆë‹¤.
 	result = device->CreatePixelShader(pixelShaderBuffer->GetBufferPointer(), pixelShaderBuffer->GetBufferSize(), NULL, &m_pixelShader);
 	if (FAILED(result))
 	{
@@ -159,10 +167,10 @@ bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* v
 	polygonLayout[1].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
 	polygonLayout[1].InstanceDataStepRate = 0;
 
-	// ·¹ÀÌ¾Æ¿ôÀÇ ¿ä¼Ò °³¼ö¸¦ ¾ò½À´Ï´Ù.
+	// ë ˆì´ì•„ì›ƒì˜ ìš”ì†Œ ê°œìˆ˜ë¥¼ ì–»ìŠµë‹ˆë‹¤.
 	numElements = sizeof(polygonLayout) / sizeof(polygonLayout[0]);
 
-	// ¹öÅØ½º ÀÔ·Â ·¹ÀÌ¾Æ¿ôÀ» »ý¼ºÇÕ´Ï´Ù.
+	// ë²„í…ìŠ¤ ìž…ë ¥ ë ˆì´ì•„ì›ƒì„ ìƒì„±í•©ë‹ˆë‹¤.
 	result = device->CreateInputLayout(polygonLayout, numElements, vertexShaderBuffer->GetBufferPointer(),
 		vertexShaderBuffer->GetBufferSize(), &m_layout);
 	if (FAILED(result))
@@ -170,14 +178,14 @@ bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* v
 		return false;
 	}
 
-	// ´õ ÀÌ»ó ÇÊ¿äÇÏÁö ¾ÊÀ¸¹Ç·Î ¹öÅØ½º ¼ÎÀÌ´õ ¹öÆÛ¿Í ÇÈ¼¿ ¼ÎÀÌ´õ ¹öÆÛ¸¦ ÇØÁ¦ÇÕ´Ï´Ù.
+	// ë” ì´ìƒ í•„ìš”í•˜ì§€ ì•Šìœ¼ë¯€ë¡œ ë²„í…ìŠ¤ ì…°ì´ë” ë²„í¼ì™€ í”½ì…€ ì…°ì´ë” ë²„í¼ë¥¼ í•´ì œí•©ë‹ˆë‹¤.
 	vertexShaderBuffer->Release();
 	vertexShaderBuffer = 0;
 
 	pixelShaderBuffer->Release();
 	pixelShaderBuffer = 0;
 
-	// ¹öÅØ½º ¼ÎÀÌ´õ¿¡ ÀÖ´Â µ¿Àû Çà·Ä »ó¼ö ¹öÆÛÀÇ ¼³¸íÀ» ¼³Á¤ÇÕ´Ï´Ù.
+	// ë²„í…ìŠ¤ ì…°ì´ë”ì— ìžˆëŠ” ë™ì  í–‰ë ¬ ìƒìˆ˜ ë²„í¼ì˜ ì„¤ëª…ì„ ì„¤ì •í•©ë‹ˆë‹¤.
 	matrixBufferDesc.Usage = D3D11_USAGE_DYNAMIC;
 	matrixBufferDesc.ByteWidth = sizeof(MatrixBufferType);
 	matrixBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
@@ -185,14 +193,14 @@ bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* v
 	matrixBufferDesc.MiscFlags = 0;
 	matrixBufferDesc.StructureByteStride = 0;
 
-	// ÀÌ Å¬·¡½º ³»¿¡¼­ ¹öÅØ½º ¼ÎÀÌ´õÀÇ »ó¼ö ¹öÆÛ¿¡ Á¢±ÙÇÒ ¼ö ÀÖµµ·Ï »ó¼ö ¹öÆÛ Æ÷ÀÎÅÍ¸¦ »ý¼ºÇÕ´Ï´Ù.
+	// ì´ í´ëž˜ìŠ¤ ë‚´ì—ì„œ ë²„í…ìŠ¤ ì…°ì´ë”ì˜ ìƒìˆ˜ ë²„í¼ì— ì ‘ê·¼í•  ìˆ˜ ìžˆë„ë¡ ìƒìˆ˜ ë²„í¼ í¬ì¸í„°ë¥¼ ìƒì„±í•©ë‹ˆë‹¤.
 	result = device->CreateBuffer(&matrixBufferDesc, NULL, &m_matrixBuffer);
 	if (FAILED(result))
 	{
 		return false;
 	}
 
-	// ³×¿Â »ó¼ö ¹öÆÛÀÇ ¼³¸íÀ» ¼³Á¤ÇÕ´Ï´Ù.
+	// ë„¤ì˜¨ ìƒìˆ˜ ë²„í¼ì˜ ì„¤ëª…ì„ ì„¤ì •í•©ë‹ˆë‹¤.
 	neonBufferDesc.Usage = D3D11_USAGE_DYNAMIC;
 	neonBufferDesc.ByteWidth = sizeof(NeonBuffer);
 	neonBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
@@ -200,8 +208,29 @@ bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* v
 	neonBufferDesc.MiscFlags = 0;
 	neonBufferDesc.StructureByteStride = 0;
 
-	// ÀÌ Å¬·¡½º ³»¿¡¼­ ÇÈ¼¿ ¼ÎÀÌ´õÀÇ »ó¼ö ¹öÆÛ¿¡ Á¢±ÙÇÒ ¼ö ÀÖµµ·Ï »ó¼ö ¹öÆÛ Æ÷ÀÎÅÍ¸¦ »ý¼ºÇÕ´Ï´Ù.
+	// ì´ í´ëž˜ìŠ¤ ë‚´ì—ì„œ í”½ì…€ ì…°ì´ë”ì˜ ìƒìˆ˜ ë²„í¼ì— ì ‘ê·¼í•  ìˆ˜ ìžˆë„ë¡ ìƒìˆ˜ ë²„í¼ í¬ì¸í„°ë¥¼ ìƒì„±í•©ë‹ˆë‹¤.
 	result = device->CreateBuffer(&neonBufferDesc, NULL, &m_neonBuffer);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+	samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+	samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+	samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+	samplerDesc.MipLODBias = 0.0f;
+	samplerDesc.MaxAnisotropy = 1;
+	samplerDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
+	samplerDesc.BorderColor[0] = 0;
+	samplerDesc.BorderColor[1] = 0;
+	samplerDesc.BorderColor[2] = 0;
+	samplerDesc.BorderColor[3] = 0;
+	samplerDesc.MinLOD = 0;
+	samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
+
+	// í…ìŠ¤ì²˜ ìƒ˜í”ŒëŸ¬ ìƒíƒœë¥¼ ìƒì„±í•©ë‹ˆë‹¤.
+	result = device->CreateSamplerState(&samplerDesc, &m_sampleState);
 	if (FAILED(result))
 	{
 		return false;
@@ -212,8 +241,14 @@ bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* v
 
 void NeonShaderClass::ShutdownShader()
 {
-	// ¼ÎÀÌ´õ Á¾·á ÄÚµå ÀÛ¼º
-	// ³×¿Â »ó¼ö ¹öÆÛ¸¦ ÇØÁ¦ÇÕ´Ï´Ù.
+	if(m_sampleState)
+	{
+		m_sampleState->Release();
+		m_sampleState = 0;
+	}
+
+	// ì…°ì´ë” ì¢…ë£Œ ì½”ë“œ ìž‘ì„±
+	// ë„¤ì˜¨ ìƒìˆ˜ ë²„í¼ë¥¼ í•´ì œí•©ë‹ˆë‹¤.
 	if (m_neonBuffer)
 	{
 		m_neonBuffer->Release();
@@ -226,21 +261,21 @@ void NeonShaderClass::ShutdownShader()
 		m_matrixBuffer = 0;
 	}
 
-	// ¹öÅØ½º ÀÔ·Â ·¹ÀÌ¾Æ¿ôÀ» ÇØÁ¦ÇÕ´Ï´Ù.
+	// ë²„í…ìŠ¤ ìž…ë ¥ ë ˆì´ì•„ì›ƒì„ í•´ì œí•©ë‹ˆë‹¤.
 	if (m_layout)
 	{
 		m_layout->Release();
 		m_layout = 0;
 	}
 
-	// ¹öÅØ½º ¼ÎÀÌ´õ¸¦ ÇØÁ¦ÇÕ´Ï´Ù.
+	// ë²„í…ìŠ¤ ì…°ì´ë”ë¥¼ í•´ì œí•©ë‹ˆë‹¤.
 	if (m_vertexShader)
 	{
 		m_vertexShader->Release();
 		m_vertexShader = 0;
 	}
 
-	// ÇÈ¼¿ ¼ÎÀÌ´õ¸¦ ÇØÁ¦ÇÕ´Ï´Ù.
+	// í”½ì…€ ì…°ì´ë”ë¥¼ í•´ì œí•©ë‹ˆë‹¤.
 	if (m_pixelShader)
 	{
 		m_pixelShader->Release();
@@ -250,74 +285,80 @@ void NeonShaderClass::ShutdownShader()
 
 void NeonShaderClass::OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND hwnd, WCHAR* shaderFilename)
 {
-	// ¼ÎÀÌ´õ ¿À·ù ¸Þ½ÃÁö Ãâ·Â ÄÚµå ÀÛ¼º
+	// ì…°ì´ë” ì˜¤ë¥˜ ë©”ì‹œì§€ ì¶œë ¥ ì½”ë“œ ìž‘ì„±
 	char* compileErrors;
 	unsigned long long bufferSize, i;
 	ofstream fout;
 
 
-	// ¿À·ù ¸Þ½ÃÁö ÅØ½ºÆ® ¹öÆÛ¿¡ ´ëÇÑ Æ÷ÀÎÅÍ¸¦ °¡Á®¿É´Ï´Ù.
+	// ì˜¤ë¥˜ ë©”ì‹œì§€ í…ìŠ¤íŠ¸ ë²„í¼ì— ëŒ€í•œ í¬ì¸í„°ë¥¼ ê°€ì ¸ì˜µë‹ˆë‹¤.
 	compileErrors = (char*)(errorMessage->GetBufferPointer());
 
-	// ¸Þ½ÃÁöÀÇ ±æÀÌ¸¦ °¡Á®¿É´Ï´Ù.
+	// ë©”ì‹œì§€ì˜ ê¸¸ì´ë¥¼ ê°€ì ¸ì˜µë‹ˆë‹¤.
 	bufferSize = errorMessage->GetBufferSize();
 
-	// ¿À·ù ¸Þ½ÃÁö¸¦ ±â·ÏÇÒ ÆÄÀÏÀ» ¿±´Ï´Ù.
+	// ì˜¤ë¥˜ ë©”ì‹œì§€ë¥¼ ê¸°ë¡í•  íŒŒì¼ì„ ì—½ë‹ˆë‹¤.
 	fout.open("shader-error.txt");
 
-	// ¿À·ù ¸Þ½ÃÁö¸¦ ±â·ÏÇÕ´Ï´Ù.
+	// ì˜¤ë¥˜ ë©”ì‹œì§€ë¥¼ ê¸°ë¡í•©ë‹ˆë‹¤.
 	for (i = 0; i < bufferSize; i++)
 	{
 		fout << compileErrors[i];
 	}
 
-	// ÆÄÀÏÀ» ´Ý½À´Ï´Ù.
+	// íŒŒì¼ì„ ë‹«ìŠµë‹ˆë‹¤.
 	fout.close();
 
-	// ¿À·ù ¸Þ½ÃÁö¸¦ ÇØÁ¦ÇÕ´Ï´Ù.
+	// ì˜¤ë¥˜ ë©”ì‹œì§€ë¥¼ í•´ì œí•©ë‹ˆë‹¤.
 	errorMessage->Release();
 	errorMessage = 0;
 
-	// »ç¿ëÀÚ¿¡°Ô ÄÄÆÄÀÏ ¿À·ù¸¦ È®ÀÎÇÏµµ·Ï ÅØ½ºÆ® ÆÄÀÏ È®ÀÎÀ» ¾Ë¸®´Â ¸Þ½ÃÁö Ã¢À» ¶ç¿ó´Ï´Ù.
+	// ì‚¬ìš©ìžì—ê²Œ ì»´íŒŒì¼ ì˜¤ë¥˜ë¥¼ í™•ì¸í•˜ë„ë¡ í…ìŠ¤íŠ¸ íŒŒì¼ í™•ì¸ì„ ì•Œë¦¬ëŠ” ë©”ì‹œì§€ ì°½ì„ ë„ì›ë‹ˆë‹¤.
 	MessageBox(hwnd, L"Error compiling shader.  Check shader-error.txt for message.", shaderFilename, MB_OK);
 
 	return;
 }	
 
-bool NeonShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext, XMMATRIX worldMatrix, XMMATRIX viewMatrix, XMMATRIX projectionMatrix, ID3D11ShaderResourceView* texture, XMFLOAT3 neonColor, float intensity)
+bool NeonShaderClass::SetShaderParameters(
+	ID3D11DeviceContext* deviceContext,
+	XMMATRIX worldMatrix,
+	XMMATRIX viewMatrix,
+	XMMATRIX projectionMatrix,
+	ID3D11ShaderResourceView* texture,
+	XMFLOAT3 neonColor, float intensity)
 {
-	// ¼ÎÀÌ´õ ¸Å°³º¯¼ö ¼³Á¤ ÄÚµå ÀÛ¼º
+	// ì…°ì´ë” ë§¤ê°œë³€ìˆ˜ ì„¤ì • ì½”ë“œ ìž‘ì„±
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
 	MatrixBufferType* dataPtr;
 	NeonBuffer* neonPtr;
 	unsigned int bufferNumber;
 
-	// ¼ÎÀÌ´õ¸¦ ÁØºñÇÏ±â À§ÇØ Çà·ÄµéÀ» ÀüÄ¡(Transpose)ÇÕ´Ï´Ù.
+	// ì…°ì´ë”ë¥¼ ì¤€ë¹„í•˜ê¸° ìœ„í•´ í–‰ë ¬ë“¤ì„ ì „ì¹˜(Transpose)í•©ë‹ˆë‹¤.
 	worldMatrix = XMMatrixTranspose(worldMatrix);
 	viewMatrix = XMMatrixTranspose(viewMatrix);
 	projectionMatrix = XMMatrixTranspose(projectionMatrix);
 
-	// ¾²±â °¡´ÉÇÏµµ·Ï »ó¼ö ¹öÆÛ¸¦ Àá±Þ´Ï´Ù.
+	// ì“°ê¸° ê°€ëŠ¥í•˜ë„ë¡ ìƒìˆ˜ ë²„í¼ë¥¼ ìž ê¸‰ë‹ˆë‹¤.
 	result = deviceContext->Map(m_matrixBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 	if (FAILED(result))
 	{
 		return false;
 	}
 
-	// »ó¼ö ¹öÆÛÀÇ µ¥ÀÌÅÍ¿¡ ´ëÇÑ Æ÷ÀÎÅÍ¸¦ °¡Á®¿É´Ï´Ù.
+	// ìƒìˆ˜ ë²„í¼ì˜ ë°ì´í„°ì— ëŒ€í•œ í¬ì¸í„°ë¥¼ ê°€ì ¸ì˜µë‹ˆë‹¤.
 	dataPtr = (MatrixBufferType*)mappedResource.pData;
 
-	// Çà·ÄµéÀ» »ó¼ö ¹öÆÛ¿¡ º¹»çÇÕ´Ï´Ù.
+	// í–‰ë ¬ë“¤ì„ ìƒìˆ˜ ë²„í¼ì— ë³µì‚¬í•©ë‹ˆë‹¤.
 	dataPtr->world = worldMatrix;
 	dataPtr->view = viewMatrix;
 	dataPtr->projection = projectionMatrix;
 
-	// »ó¼ö ¹öÆÛ¸¦ Àá±Ý ÇØÁ¦ÇÕ´Ï´Ù.
+	// ìƒìˆ˜ ë²„í¼ë¥¼ ìž ê¸ˆ í•´ì œí•©ë‹ˆë‹¤.
 	deviceContext->Unmap(m_matrixBuffer, 0);
 
-	// neon »ó¼ö ¹öÆÛ¸¦ ÇÈ¼¿ ¼ÎÀÌ´õ¿¡ ¼³Á¤ÇÕ´Ï´Ù.
-	// ¾²±â °¡´ÉÇÏµµ·Ï »ó¼ö ¹öÆÛ¸¦ Àá±Þ´Ï´Ù.
+	// neon ìƒìˆ˜ ë²„í¼ë¥¼ í”½ì…€ ì…°ì´ë”ì— ì„¤ì •í•©ë‹ˆë‹¤.
+	// ì“°ê¸° ê°€ëŠ¥í•˜ë„ë¡ ìƒìˆ˜ ë²„í¼ë¥¼ ìž ê¸‰ë‹ˆë‹¤.
 	result = deviceContext->Map(m_neonBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 	if (FAILED(result))
 	{
@@ -328,26 +369,30 @@ bool NeonShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext, XM
 	neonPtr->neonColor = neonColor;
 	neonPtr->intensity = intensity;
 
-	// »ó¼ö ¹öÆÛ¸¦ Àá±Ý ÇØÁ¦ÇÕ´Ï´Ù.
+	// ìƒìˆ˜ ë²„í¼ë¥¼ ìž ê¸ˆ í•´ì œí•©ë‹ˆë‹¤.
 	deviceContext->Unmap(m_neonBuffer, 0);
 
-	// ¹öÅØ½º ¼ÎÀÌ´õ¿¡ »ó¼ö ¹öÆÛ¸¦ ¼³Á¤ÇÕ´Ï´Ù.
+	// ë²„í…ìŠ¤ ì…°ì´ë”ì— ìƒìˆ˜ ë²„í¼ë¥¼ ì„¤ì •í•©ë‹ˆë‹¤.
 	bufferNumber = 0;
 	deviceContext->VSSetConstantBuffers(bufferNumber, 1, &m_matrixBuffer);
 
-	// ÇÈ¼¿ ¼ÎÀÌ´õ¿¡ »ó¼ö ¹öÆÛ¸¦ ¼³Á¤ÇÕ´Ï´Ù.
+	// í”½ì…€ ì…°ì´ë”ì— ìƒìˆ˜ ë²„í¼ë¥¼ ì„¤ì •í•©ë‹ˆë‹¤.
 	bufferNumber = 1;
 	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_neonBuffer);
+	
+	// í”½ì…€ ì…°ì´ë”ì— í…ìŠ¤ì²˜ì™€ ë§ˆìŠ¤í¬ë¥¼ ì„¤ì •í•©ë‹ˆë‹¤.
+	deviceContext->PSSetShaderResources(0, 1, &texture);
+
 	return true;
 }
 
 void NeonShaderClass::RenderShader(ID3D11DeviceContext* deviceContext, int indexCount)
 {
-	// ¼ÎÀÌ´õ ·»´õ¸µ ÄÚµå ÀÛ¼º
+	// ì…°ì´ë” ë Œë”ë§ ì½”ë“œ ìž‘ì„±
 
 	deviceContext->IASetInputLayout(m_layout);
 	deviceContext->VSSetShader(m_vertexShader, NULL, 0);
 	deviceContext->PSSetShader(m_pixelShader, NULL, 0);
-	// »ùÇÃ·¯´Â ¾ø´Ù (ÅØ½ºÃ³¸¦ ¾È ÀÐÀ¸´Ï±î)
+	deviceContext->PSSetSamplers(0, 1, &m_sampleState);
 	deviceContext->DrawIndexed(indexCount, 0, 0);
 }

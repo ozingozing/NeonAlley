@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #ifndef _NEONSHADERCLASS_H_
 #define _NEONSHADERCLASS_H_
@@ -16,19 +16,19 @@ using namespace std;
 
 class NeonShaderClass
 {
-	// ¼ÎÀÌ´õ¿¡ Àü´ŞµÉ Çà·Ä µ¥ÀÌÅÍ¸¦ À§ÇÑ ±¸Á¶Ã¼ÀÔ´Ï´Ù.
+	// ì…°ì´ë”ì— ì „ë‹¬ë  í–‰ë ¬ ë°ì´í„°ë¥¼ ìœ„í•œ êµ¬ì¡°ì²´ì…ë‹ˆë‹¤.
 	struct MatrixBufferType
 	{
-		XMMATRIX world;      // ¿ùµå Çà·Ä
-		XMMATRIX view;       // ºä Çà·Ä
-		XMMATRIX projection; // Åõ¿µ Çà·Ä
+		XMMATRIX world;      // ì›”ë“œ í–‰ë ¬
+		XMMATRIX view;       // ë·° í–‰ë ¬
+		XMMATRIX projection; // íˆ¬ì˜ í–‰ë ¬
 	};
 
-	// Texture.hlslÀÇ cbuffer UvBuffer¿Í °°Àº ¸ğ¾ç (8 + 8 = 16¹ÙÀÌÆ®)
+	// Texture.hlslì˜ cbuffer UvBufferì™€ ê°™ì€ ëª¨ì–‘ (8 + 8 = 16ë°”ì´íŠ¸)
 	struct NeonBuffer
 	{
-		XMFLOAT3 neonColor;   // ³×¿Â »ö»ó (r, g, b)
-		float intensity;      // ³×¿Â °­µµ
+		XMFLOAT3 neonColor;   // ë„¤ì˜¨ ìƒ‰ìƒ (r, g, b)
+		float intensity;      // ë„¤ì˜¨ ê°•ë„
 	};
 
 
@@ -53,6 +53,11 @@ private:
 	ID3D11InputLayout* m_layout;
 	ID3D11Buffer* m_matrixBuffer;
 	ID3D11Buffer* m_neonBuffer;
+	
+	// ìƒ˜í”ŒëŸ¬ ìƒíƒœ í¬ì¸í„°ë¥¼ ìœ„í•œ ìƒˆë¡œìš´ private ë³€ìˆ˜ì…ë‹ˆë‹¤.
+	// ì´ í¬ì¸í„°ëŠ” í…ìŠ¤ì²˜ ì…°ì´ë”ì™€ ìƒí˜¸ ì‘ìš©í•˜ëŠ” ë° ì‚¬ìš©ë©ë‹ˆë‹¤.
+	ID3D11SamplerState* m_sampleState;
+	
 };
 
 #endif
