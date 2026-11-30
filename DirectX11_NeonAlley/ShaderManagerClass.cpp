@@ -127,7 +127,7 @@ bool ShaderManagerClass::RenderTextureShader(ID3D11DeviceContext* deviceContext,
     bool result;
 
     // 내부 텍스처 셰이더 객체에 렌더링 명령 위임
-    result = m_TextureShader->Render(deviceContext, indexCount, worldMatrix, viewMatrix, projectionMatrix, texture);
+    result = m_TextureShader->Render(deviceContext, indexCount, worldMatrix, viewMatrix, projectionMatrix, texture, XMFLOAT2(1.0f, 1.0f));
     if (!result)
     {
         return false;

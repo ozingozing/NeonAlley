@@ -45,6 +45,9 @@ bld/
 # Uncomment if you have tasks that create the project's static files in wwwroot
 #wwwroot/
 
+# 현재(.gitignore) 위치의 capture 폴더만 제외
+/captures/
+
 # Visual Studio 2017 auto generated files
 Generated\ Files/
 

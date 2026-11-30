@@ -46,6 +46,7 @@ public:
         XMFLOAT3    position;  // 놓을 위치
         XMFLOAT3    scale;     // 크기 (Cube.txt는 -1~1이라 "원하는 크기의 절반"을 넣는다)
         float       rotationY; // Y축 회전, 도(degree) 단위
+        XMFLOAT2    uvTiling;  // UV 반복 횟수
     };
 
 public:

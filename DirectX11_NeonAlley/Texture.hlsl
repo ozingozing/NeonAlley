@@ -42,6 +42,12 @@ struct PixelInputType
     float2 tex : TEXCOORD0;
 };
 
+// UV 버퍼: 오브젝트마다 텍스처를 몇 번 반복할지 (u 방향, v 방향)
+cbuffer UvBuffer : register(b1)
+{
+    float2 uvTiling;
+    float2 uvPadding; // 상수 버퍼는 16바이트 단위라서 채워 넣는 자리
+};
 
 ////////////////////////////////////////////////////////////////////////////////
 // 정점 셰이더 (Vertex Shader)
@@ -60,7 +66,7 @@ PixelInputType TextureVertexShader(VertexInputType input)
     output.position = mul(output.position, projectionMatrix);
 
     // 입력받은 텍스처 좌표를 복사하여 픽셀 셰이더로 전달합니다.
-    output.tex = input.tex;
+    output.tex = input.tex * uvTiling;
 
     return output;
 }

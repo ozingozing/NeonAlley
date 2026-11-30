@@ -11,6 +11,7 @@ TextureShaderClass::TextureShaderClass()
 	m_pixelShader = 0;
 	m_layout = 0;
 	m_matrixBuffer = 0;
+	m_uvBuffer = 0;
 	// 새로운 샘플러 변수가 클래스 생성자에서 null로 설정됩니다.
 	m_sampleState = 0;
 }
@@ -69,12 +70,12 @@ void TextureShaderClass::Shutdown()
 // Render 함수는 이제 텍스처 리소스에 대한 포인터인 texture라는 새로운 매개변수를 받습니다.
 // 이 포인터는 셰이더가 텍스처를 설정하고 렌더링에 사용할 수 있도록 SetShaderParameters 함수로 전달됩니다.
 bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount, XMMATRIX worldMatrix, XMMATRIX viewMatrix,
-	XMMATRIX projectionMatrix, ID3D11ShaderResourceView* texture)
+	XMMATRIX projectionMatrix, ID3D11ShaderResourceView* texture, XMFLOAT2 uvTiling)
 {
 	bool result;
 
 	// 렌더링에 사용할 셰이더 매개변수를 설정합니다.
-	result = SetShaderParameters(deviceContext, worldMatrix, viewMatrix, projectionMatrix, texture);
+	result = SetShaderParameters(deviceContext, worldMatrix, viewMatrix, projectionMatrix, texture, uvTiling);
 	if (!result)
 	{
 		return false;
@@ -96,6 +97,7 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	D3D11_INPUT_ELEMENT_DESC polygonLayout[2];
 	unsigned int numElements;
 	D3D11_BUFFER_DESC matrixBufferDesc;
+	D3D11_BUFFER_DESC uvBufferDesc;
 	// 이 함수에서 설정될 텍스처 샘플러의 설명을 담을 새로운 변수입니다.
 	D3D11_SAMPLER_DESC samplerDesc;
 
@@ -209,6 +211,20 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	{
 		return false;
 	}
+	
+	// UV 반복 횟수 상수 버퍼. 행렬 버퍼와 같은 방식이고 크기만 다르다
+	uvBufferDesc.Usage = D3D11_USAGE_DYNAMIC;               // 매 프레임 CPU가 값을 바꾼다
+	uvBufferDesc.ByteWidth = sizeof(UvBufferType);          // 16바이트 (16의 배수가 아니면 CreateBuffer가 실패한다)
+	uvBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;    // 상수 버퍼로 쓴다
+	uvBufferDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;   // CPU가 Map으로 써넣을 수 있게
+	uvBufferDesc.MiscFlags = 0;
+	uvBufferDesc.StructureByteStride = 0;
+
+	result = device->CreateBuffer(&uvBufferDesc, NULL, &m_uvBuffer);
+	if (FAILED(result))
+	{
+		return false;
+	}
 
 	// 여기서 샘플러 상태 설명을 설정한 후 픽셀 셰이더에 전달할 수 있습니다.
 	// 텍스처 샘플러 설명에서 가장 중요한 요소는 Filter입니다. Filter는 폴리곤 면에 텍스처의 최종 모습을 만들기 위해 어떤 픽셀을 사용하거나 결합할지를 결정합니다.
@@ -250,6 +266,13 @@ void TextureShaderClass::ShutdownShader()
 		m_sampleState->Release();
 		m_sampleState = 0;
 	}
+
+	// UV 상수 버퍼를 해제합니다.
+	if (m_uvBuffer)
+	{
+		m_uvBuffer->Release();
+		m_uvBuffer = 0;
+	}	
 
 	// 행렬 상수 버퍼를 해제합니다.
 	if (m_matrixBuffer)
@@ -320,11 +343,12 @@ void TextureShaderClass::OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND
 // 새로운 텍스처 리소스 포인터를 사용하여 셰이더에 할당합니다.
 // 버퍼 렌더링이 발생하기 전에 텍스처가 설정되어야 함에 유의하세요.
 bool TextureShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext, XMMATRIX worldMatrix, XMMATRIX viewMatrix,
-	XMMATRIX projectionMatrix, ID3D11ShaderResourceView* texture)
+	XMMATRIX projectionMatrix, ID3D11ShaderResourceView* texture, XMFLOAT2 uvTiling)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
 	MatrixBufferType* dataPtr;
+	UvBufferType* uvDataPtr;
 	unsigned int bufferNumber;
 
 	// 셰이더를 준비하기 위해 행렬들을 전치(Transpose)합니다.
@@ -349,12 +373,34 @@ bool TextureShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 
 	// 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_matrixBuffer, 0);
+	
+	// UV 상수 버퍼를 잠금합니다.
+	result = deviceContext->Map(m_uvBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	// UV 상수 버퍼의 데이터에 대한 포인터를 가져옵니다.
+	uvDataPtr = (UvBufferType*)mappedResource.pData;
+
+	// UV 반복 횟수를 상수 버퍼에 복사합니다.
+	uvDataPtr->uvTiling = uvTiling;
+	uvDataPtr->padding = XMFLOAT2(0.0f, 0.0f);
+
+	// UV 상수 버퍼를 잠금 해제합니다.
+	deviceContext->Unmap(m_uvBuffer, 0);
 
 	// 버텍스 셰이더에서 상수 버퍼의 위치를 설정합니다.
 	bufferNumber = 0;
 
 	// 최종적으로 업데이트된 값을 가진 상수 버퍼를 버텍스 셰이더에 설정합니다.
 	deviceContext->VSSetConstantBuffers(bufferNumber, 1, &m_matrixBuffer);
+
+	// UV 상수 버퍼를 버텍스 셰이더에 설정합니다.
+	bufferNumber = 1;
+	deviceContext->VSSetConstantBuffers(bufferNumber, 1, &m_uvBuffer);
+
 	// SetShaderParameters 함수는 이제 픽셀 셰이더에 텍스처를 설정하는 기능을 포함하도록 이전 튜토리얼에서 수정되었습니다.
 		// 픽셀 셰이더에 셰이더 텍스처 리소스를 설정합니다.
 	deviceContext->PSSetShaderResources(0, 1, &texture);

@@ -62,7 +62,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	m_Camera->GetViewMatrix(m_baseViewMatrix);
 
 	// 그다음 실제 장면용 카메라 위치로
-	m_camPos = XMFLOAT3(0.0f, 1.7f, -9.0f);   // 골목 입구, 눈높이 1.7m
+	m_camPos = XMFLOAT3(0.0f, 1.7f, -14.0f);  // 골목 입구 바깥, 눈높이 1.7m
 	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
 	m_Camera->SetRotation(0.0f, 0.0f, 0.0f);
 	m_yaw = 0.0f;     // +z 방향(골목 안쪽)을 바라봄
@@ -121,19 +121,34 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
-	// ===== 골목 배치 =====
-	// 골목은 z축을 따라 길게(-10 ~ 10), 폭은 x = -3 ~ 3
-	//                    모델     위치(x, y, z)                    크기(절반값)                     Y회전
-	// 바닥: 두께 0.1을 y=0 아래로 깔아서 윗면이 정확히 y=0
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(0.0f, -0.05f,  0.0f), XMFLOAT3(3.5f, 0.05f, 10.0f),  0.0f });
-	// 벽: 높이 8m(절반 4), 두께 0.5m(절반 0.25). 안쪽 면이 x = ±3에 오도록 중심을 ±3.25에
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-3.25f, 4.0f,   0.0f), XMFLOAT3(0.25f, 4.0f,  10.0f),  0.0f });
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(3.25f, 4.0f,   0.0f), XMFLOAT3(0.25f, 4.0f,  10.0f),  0.0f });
-	// 박스: y = 크기의 절반 → 아래 면이 바닥에 닿음
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-2.2f,  0.5f,   2.0f), XMFLOAT3(0.5f,  0.5f,  0.5f),  15.0f });
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-2.4f,  0.35f,  3.3f), XMFLOAT3(0.35f, 0.35f, 0.35f), -20.0f });
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.3f,  0.6f,  -3.0f), XMFLOAT3(0.6f,  0.6f,  0.6f),  40.0f });
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.2f,  1.5f,  -3.2f), XMFLOAT3(0.3f,  0.3f,  0.3f),  25.0f });
+	// ===== 골목 배치 (청사진: neonalley_layout.png) =====
+	// 골목은 z = -12 ~ 12 (길이 24m), 폭 6m. 건물 안쪽 면이 x = ±3
+	// 범위를 SceneObject로 바꾸는 공식:  위치 = (최소 + 최대) / 2,  크기 = (최대 - 최소) / 2
+	// 건물 깊이는 6m로 통일: 왼쪽 x = -9 ~ -3 (중심 -6), 오른쪽 x = 3 ~ 9 (중심 6)
+	//                         모델     위치(x, y, z)                       크기(절반값)                      Y회전
+
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(0.0f, -0.05f,   7.0f),  XMFLOAT3(30.0f, 0.05f, 21.0f), 0.0f, XMFLOAT2(30.0f, 21.0f) });
+
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-6.0f,  6.0f,   -9.0f),  XMFLOAT3(3.0f, 6.0f,  3.0f),   0.0f, XMFLOAT2(3.0f,  6.0f) });	// A
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-6.0f,  9.0f,   -3.25f), XMFLOAT3(3.0f, 9.0f,  2.75f),  0.0f, XMFLOAT2(2.75f, 9.0f) });	// B
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-6.0f,  4.5f,    3.25f), XMFLOAT3(3.0f, 4.5f,  2.75f),  0.0f, XMFLOAT2(2.75f, 4.5f) });	// C
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-6.0f,  7.5f,    9.0f),  XMFLOAT3(3.0f, 7.5f,  3.0f),   0.0f, XMFLOAT2(3.0f,  7.5f) });	// D
+
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(6.0f,  7.5f,   -8.0f),  XMFLOAT3(3.0f, 7.5f,  4.0f),   0.0f, XMFLOAT2(4.0f,  7.5f) });	// E
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(6.0f,  5.0f,   -0.5f),  XMFLOAT3(3.0f, 5.0f,  3.5f),   0.0f, XMFLOAT2(3.5f,  5.0f) });	// F
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(6.0f, 10.0f,    7.5f),  XMFLOAT3(3.0f, 10.0f, 4.5f),   0.0f, XMFLOAT2(4.5f, 10.0f) });	// G
+
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-19.5f, 7.0f,    7.0f),  XMFLOAT3(10.5f, 7.0f,  5.0f),  0.0f, XMFLOAT2(10.5f, 7.0f) });	// 큰길 이쪽 왼쪽
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(19.5f, 8.0f,    7.5f),  XMFLOAT3(10.5f, 8.0f,  4.5f),  0.0f, XMFLOAT2(10.5f, 8.0f) });	// 큰길 이쪽 오른쪽
+
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-20.0f, 7.0f,   25.0f),  XMFLOAT3(10.0f, 7.0f,  3.0f),  0.0f, XMFLOAT2(10.0f, 7.0f) });	// 맞은편
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-1.0f, 9.0f,   25.0f),  XMFLOAT3(9.0f,  9.0f,  3.0f),  0.0f, XMFLOAT2(9.0f,  9.0f) });
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(19.0f, 6.0f,   25.0f),  XMFLOAT3(11.0f, 6.0f,  3.0f),  0.0f, XMFLOAT2(11.0f, 6.0f) });
+
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-2.3f,  0.5f,   -8.0f),  XMFLOAT3(0.5f,  0.5f,  0.5f),  15.0f, XMFLOAT2(0.5f,  0.5f) });	// 상자
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-2.5f,  0.35f,  -6.9f),  XMFLOAT3(0.35f, 0.35f, 0.35f), -20.0f, XMFLOAT2(0.35f, 0.35f) });
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.1f,  0.6f,    1.0f),  XMFLOAT3(0.6f,  0.6f,  0.6f),  40.0f, XMFLOAT2(0.6f,  0.6f) });
+	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.1f,  1.5f,    0.9f),  XMFLOAT3(0.3f,  0.3f,  0.3f),  25.0f, XMFLOAT2(0.3f,  0.3f) });
 
 	// Create and initialize the render to texture object.
 	m_SceneRT = new RenderTextureClass;
@@ -375,7 +390,7 @@ bool ApplicationClass::Render()
 		result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
 			obj.model->GetIndexCount(),
 			worldMatrix, viewMatrix, projectionMatrix,
-			obj.model->GetTexture());
+			obj.model->GetTexture(), obj.uvTiling);
 		if (!result)
 		{
 			return false;
