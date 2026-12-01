@@ -450,7 +450,7 @@ bool ApplicationClass::Render()
 		result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
 			obj.model->GetIndexCount(),
 			worldMatrix, viewMatrix, projectionMatrix,
-			obj.model->GetTexture(), obj.uvTiling, kAmbientNight);
+			obj.model->GetTexture(), obj.uvTiling, kAmbientNight, kLightB);
 		if (!result)
 		{
 			return false;

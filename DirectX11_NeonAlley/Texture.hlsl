@@ -56,6 +56,10 @@ cbuffer LightBufferType : register(b2)
 {
     float3 ambientColor;
     float padding;
+    float3 lightPos; // 점광원 위치 (월드)
+    float lightRange; // 이 거리에서 빛이 0이 된다
+    float3 lightColor; // 선형 색 (디코드 안 함)
+    float lightIntensity; // 1보다 커도 된다 (HDR)
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -104,10 +108,28 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     // 선형 디코드
     textureColor.rgb = pow(textureColor.rgb, 2.2);
     
-    textureColor.rgb *= ambientColor;
+    // == 점광원 계산 ==
+    // 보간되며 짧아졌을 수 있는 노멀을 다시 길이 1로
+    float3 N = normalize(input.normal);
     
-    // [디버그] 노멀(-1 ~ 1)을 색(0 ~ 1)으로 바꿔서 보기. 확인 끝나면 지우고 아래 원래 줄로
-    //return float4(input.normal * 0.5f + 0.5f, 1.0f);
+    float3 L = lightPos - input.worldPos;   // 이 픽셀에서 빛까지 (방향 + 거리)
+    float d = length(L);                    // 거리
+    L = L / d;                              // 방향만 남김
+    
+    // Lambertian 반사 (확산광) 계산 정면이면 1, 비스듬하면 작게, 등지면 0
+    float NdotL = max(dot(N, L), 0.0f);     
+ 
+    float x = d / lightRange;               // 반경 대비 거리 (0 = 빛 위치, 1 = 반경 끝)
+    float x2 = x * x;
+    float x4 = x2 * x2;                     // pow(x, 4) 대신 곱셈 두 번
+    float window = saturate(1.0f - x4);
+    window = window * window;               // 반경 끝에서 부드럽게 0으로
+    float atten = window / (d * d + 0.1f);  // +0.1: 네온 둘레를 더 진하게 (Karis 원래 식은 +1)
+    
+    float3 light = lightColor * lightIntensity * NdotL * atten;
+    
+    // 주변광과 점광원은 더해진다 (빛은 서로 더해짐). 표면 색에 곱한다
+    textureColor.rgb *= (ambientColor + light);
     
     return textureColor;
 }

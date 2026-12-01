@@ -42,6 +42,11 @@ namespace
 	const XMFLOAT3 kNeonPink(1.0f, 0.2f, 0.6f);
 	const XMFLOAT3 kNeonCyan(0.2f, 0.8f, 1.0f);
 	const XMFLOAT3 kNeonOrange(1.0f, 0.45f, 0.1f);
+
+	// ===== 점광원 =====
+	// B 네온(x = -2.9)에서 골목 쪽으로 40cm 띄움 → 벽이 빛을 정면에 가깝게 받는다 (131번 글 5절)
+	//                                                 위치                         반경   색         세기
+	const TextureShaderClass::PointLight kLightB = { XMFLOAT3(-2.5f, 3.0f, -3.25f), 8.0f, kNeonPink, 8.0f };
 }
 
 

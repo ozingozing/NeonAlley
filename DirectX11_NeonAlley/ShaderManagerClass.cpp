@@ -126,8 +126,11 @@ bool ShaderManagerClass::RenderTextureShader(ID3D11DeviceContext* deviceContext,
 {
     bool result;
 
+    // 점광원을 쓰지 않는 기본값: 세기 0 (반경은 0으로 나누지 않게 1)
+    const TextureShaderClass::PointLight noLight = { XMFLOAT3(0.0f, 0.0f, 0.0f), 1.0f, XMFLOAT3(0.0f, 0.0f, 0.0f), 0.0f };
+
     // 내부 텍스처 셰이더 객체에 렌더링 명령 위임
-    result = m_TextureShader->Render(deviceContext, indexCount, worldMatrix, viewMatrix, projectionMatrix, texture, XMFLOAT2(1.0f, 1.0f), XMFLOAT3(1.0f, 1.0f, 1.0f));
+    result = m_TextureShader->Render(deviceContext, indexCount, worldMatrix, viewMatrix, projectionMatrix, texture, XMFLOAT2(1.0f, 1.0f), XMFLOAT3(1.0f, 1.0f, 1.0f), noLight);
     if (!result)
     {
         return false;

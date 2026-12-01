@@ -74,7 +74,8 @@ bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCou
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT2 uvTiling,
-	XMFLOAT3 ambientColor)
+	XMFLOAT3 ambientColor,
+	const PointLight& pointLight)
 {
 	bool result;
 
@@ -84,7 +85,7 @@ bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCou
 		worldMatrix,
 		viewMatrix,
 		projectionMatrix,
-		texture, uvTiling, ambientColor);
+		texture, uvTiling, ambientColor, pointLight);
 	if (!result)
 	{
 		return false;
@@ -386,7 +387,9 @@ bool TextureShaderClass::SetShaderParameters(
 	XMMATRIX worldMatrix,
 	XMMATRIX viewMatrix,
 	XMMATRIX projectionMatrix,
-	ID3D11ShaderResourceView* texture, XMFLOAT2 uvTiling, XMFLOAT3 ambientColor)
+	ID3D11ShaderResourceView* texture,
+	XMFLOAT2 uvTiling, XMFLOAT3 ambientColor,
+	const PointLight& pointLight)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -448,6 +451,7 @@ bool TextureShaderClass::SetShaderParameters(
 	// 주변광 색상을 상수 버퍼에 복사합니다.
 	lightDataPtr->ambientColor = ambientColor;
 	lightDataPtr->padding = 0.0f;
+	lightDataPtr->pointLight = pointLight;
 
 	// 주변광 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_lightBuffer, 0);
