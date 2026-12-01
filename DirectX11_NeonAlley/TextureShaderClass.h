@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 ////////////////////////////////////////////////////////////////////////////////
 // Filename: textureshaderclass.h
 ////////////////////////////////////////////////////////////////////////////////
@@ -38,6 +38,12 @@ private:
 		XMFLOAT2 padding;    // 16바이트를 맞추기 위한 자리
 	};
 
+	struct LightBufferType
+	{
+		XMFLOAT3 ambientColor;   // 주변광 색상
+		float padding;           // 16바이트를 맞추기 위한 자리
+	};
+
 public:
 	// 생성자, 복사 생성자, 소멸자
 	TextureShaderClass();
@@ -49,7 +55,7 @@ public:
 	// 셰이더 관련 리소스를 해제하는 함수
 	void Shutdown();
 	// 모델의 텍스처를 렌더링하는 함수
-	bool Render(ID3D11DeviceContext*, int, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2);
+	bool Render(ID3D11DeviceContext*, int, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2, XMFLOAT3);
 
 private:
 	// 셰이더 파일을 초기화하는 함수
@@ -60,7 +66,7 @@ private:
 	void OutputShaderErrorMessage(ID3D10Blob*, HWND, WCHAR*);
 
 	// 셰이더에 매개변수를 설정하는 함수
-	bool SetShaderParameters(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2);
+	bool SetShaderParameters(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2, XMFLOAT3);
 	// 셰이더를 사용하여 렌더링하는 함수
 	void RenderShader(ID3D11DeviceContext*, int);
 
@@ -71,6 +77,7 @@ private:
 	ID3D11InputLayout* m_layout;
 	ID3D11Buffer* m_matrixBuffer;
 	ID3D11Buffer* m_uvBuffer;
+	ID3D11Buffer* m_lightBuffer;
 
 	// 샘플러 상태 포인터를 위한 새로운 private 변수입니다.
 	// 이 포인터는 텍스처 셰이더와 상호 작용하는 데 사용됩니다.

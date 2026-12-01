@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 ////////////////////////////////////////////////////////////////////////////////
 // Filename: applicationclass.h
 ////////////////////////////////////////////////////////////////////////////////
@@ -32,6 +32,17 @@ const bool FULL_SCREEN = false;
 const bool VSYNC_ENABLED = true;
 const float SCREEN_DEPTH = 1000.0f;
 const float SCREEN_NEAR = 0.3f;
+
+// ===== 장면 설정: 색 팔레트 =====
+// 분위기를 바꿀 땐 여기만 고친다
+namespace
+{
+	const XMFLOAT3 kAmbientNight(0.03f, 0.03f, 0.05f);   // 밤 주변광 (살짝 푸르게)
+
+	const XMFLOAT3 kNeonPink(1.0f, 0.2f, 0.6f);
+	const XMFLOAT3 kNeonCyan(0.2f, 0.8f, 1.0f);
+	const XMFLOAT3 kNeonOrange(1.0f, 0.45f, 0.1f);
+}
 
 
 ////////////////////////////////////////////////////////////////////////////////

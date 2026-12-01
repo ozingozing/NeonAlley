@@ -1,4 +1,4 @@
-﻿////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 // Filename: ApplicationClass.cpp
 ////////////////////////////////////////////////////////////////////////////////
 #include "ApplicationClass.h"
@@ -171,18 +171,14 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		MessageBox(hwnd, L"Could not initialize the neon sign texture object.", L"Error", MB_OK);
 		return false;
 	}
-			// 벽 띠: 두께 0.1 (x 절반 0.05), 높이 0.2 (y 절반 0.1). 안쪽 면에서 5cm 띄움 → 왼쪽 x = -2.9, 오른쪽 x = 2.9
-	const XMFLOAT3 pink(1.0f, 0.2f, 0.6f);
-	const XMFLOAT3 cyan(0.2f, 0.8f, 1.0f);
-	const XMFLOAT3 orange(1.0f, 0.45f, 0.1f);
 
 	//                       위치(x, y, z)                    크기(절반값)                 Y회전  색      밝기
-	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 3.0f, -3.25f), XMFLOAT3(0.05f, 0.1f, 1.75f), 0.0f, pink,   4.0f, m_neonTubeTexture->GetTexture() });  // B: z -5 ~ -1.5
-	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 4.0f,  9.0f),  XMFLOAT3(0.05f, 0.1f, 2.0f),  0.0f, cyan,   4.0f, m_neonTubeTexture->GetTexture() });  // D: z 7 ~ 11
-	m_neonObjects.push_back({ XMFLOAT3(2.9f, 3.5f, -8.0f),  XMFLOAT3(0.05f, 0.1f, 3.0f),  0.0f, cyan,   4.0f, m_neonTubeTexture->GetTexture() });  // E: z -11 ~ -5
-	m_neonObjects.push_back({ XMFLOAT3(2.9f, 5.0f,  7.5f),  XMFLOAT3(0.05f, 0.1f, 3.5f),  0.0f, pink,   4.0f, m_neonTubeTexture->GetTexture() });  // G: z 4 ~ 11
+	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 3.0f, -3.25f), XMFLOAT3(0.05f, 0.1f, 1.75f), 0.0f, kNeonPink,   4.0f, m_neonTubeTexture->GetTexture() });  // B: z -5 ~ -1.5
+	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 4.0f,  9.0f),  XMFLOAT3(0.05f, 0.1f, 2.0f),  0.0f, kNeonCyan,   4.0f, m_neonTubeTexture->GetTexture() });  // D: z 7 ~ 11
+	m_neonObjects.push_back({ XMFLOAT3(2.9f, 3.5f, -8.0f),  XMFLOAT3(0.05f, 0.1f, 3.0f),  0.0f, kNeonCyan,   4.0f, m_neonTubeTexture->GetTexture() });  // E: z -11 ~ -5
+	m_neonObjects.push_back({ XMFLOAT3(2.9f, 5.0f,  7.5f),  XMFLOAT3(0.05f, 0.1f, 3.5f),  0.0f, kNeonPink,   4.0f, m_neonTubeTexture->GetTexture() });  // G: z 4 ~ 11
 	// F 간판: 벽(x = 3)에서 골목 쪽으로 튀어나온 판. x 1.8 ~ 3.0, y 2.6 ~ 3.8, 두께 0.1 (z 절반 0.05)
-	m_neonObjects.push_back({ XMFLOAT3(2.4f, 3.2f, -1.5f),  XMFLOAT3(0.6f,  0.6f, 0.05f), 0.0f, orange, 4.0f, m_neonSignTexture->GetTexture()});  // F
+	m_neonObjects.push_back({ XMFLOAT3(2.4f, 3.2f, -1.5f),  XMFLOAT3(0.6f,  0.6f, 0.05f), 0.0f, kNeonOrange, 4.0f, m_neonSignTexture->GetTexture()});  // F
 
 	// Create and initialize the render to texture object.
 	m_SceneRT = new RenderTextureClass;
@@ -454,7 +450,7 @@ bool ApplicationClass::Render()
 		result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
 			obj.model->GetIndexCount(),
 			worldMatrix, viewMatrix, projectionMatrix,
-			obj.model->GetTexture(), obj.uvTiling);
+			obj.model->GetTexture(), obj.uvTiling, kAmbientNight);
 		if (!result)
 		{
 			return false;

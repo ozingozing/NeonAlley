@@ -29,14 +29,14 @@ bool ToneMapShaderClass::Initialize(ID3D11Device* device, HWND hwnd)
 		return false;
 	}
 
-	// ÇÈ¼¿ ¼ÎÀÌ´õ ÆÄÀÏ¸íÀ» ¼³Á¤ÇÕ´Ï´Ù.
+	// í”½ì…€ ì…°ì´ë” íŒŒì¼ëª…ì„ ì„¤ì •í•©ë‹ˆë‹¤.
 	error = wcscpy_s(psFilename, 128, L"ToneMap.hlsl");
 	if (error != 0)
 	{
 		return false;
 	}
 
-	// ¹öÅØ½º ¹× ÇÈ¼¿ ¼ÎÀÌ´õ¸¦ ÃÊ±âÈ­ÇÕ´Ï´Ù.
+	// ë²„í…ìŠ¤ ë° í”½ì…€ ì…°ì´ë”ë¥¼ ì´ˆê¸°í™”í•©ë‹ˆë‹¤.
 	result = InitializeShader(device, hwnd, vsFilename, psFilename);
 	if (!result)
 	{
@@ -57,14 +57,14 @@ bool ToneMapShaderClass::Render(ID3D11DeviceContext* deviceContext, float exposu
 {
 	bool result;
 
-	// ·»´õ¸µ¿¡ »ç¿ëÇÒ ¼ÎÀÌ´õ ¸Å°³º¯¼ö¸¦ ¼³Á¤ÇÕ´Ï´Ù.
+	// ë Œë”ë§ì— ì‚¬ìš©í•  ì…°ì´ë” ë§¤ê°œë³€ìˆ˜ë¥¼ ì„¤ì •í•©ë‹ˆë‹¤.
 	result = SetShaderParameters(deviceContext, exposure, exposureEnable, gammaEnable, sceneTexture);
 	if (!result)
 	{
 		return false;
 	}
 
-	// ÀÌÁ¦ ¼ÎÀÌ´õ¸¦ »ç¿ëÇÏ¿© ÁØºñµÈ ¹öÆÛ¸¦ ·»´õ¸µÇÕ´Ï´Ù.
+	// ì´ì œ ì…°ì´ë”ë¥¼ ì‚¬ìš©í•˜ì—¬ ì¤€ë¹„ëœ ë²„í¼ë¥¼ ë Œë”ë§í•©ë‹ˆë‹¤.
 	RenderShader(deviceContext);
 
 	return true;
@@ -76,7 +76,7 @@ bool ToneMapShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	ID3D10Blob* errorMessage;
 	ID3D10Blob* vertexShaderBuffer;
 	ID3D10Blob* pixelShaderBuffer;
-	// ÀÌ ÇÔ¼ö¿¡¼­ ¼³Á¤µÉ ÅØ½ºÃ³ »ùÇÃ·¯ÀÇ ¼³¸íÀ» ´ãÀ» »õ·Î¿î º¯¼öÀÔ´Ï´Ù.
+	// ì´ í•¨ìˆ˜ì—ì„œ ì„¤ì •ë  í…ìŠ¤ì²˜ ìƒ˜í”ŒëŸ¬ì˜ ì„¤ëª…ì„ ë‹´ì„ ìƒˆë¡œìš´ ë³€ìˆ˜ìž…ë‹ˆë‹¤.
 	D3D11_SAMPLER_DESC samplerDesc;
 	D3D11_BUFFER_DESC toneMapBufferDesc;
 
@@ -84,17 +84,17 @@ bool ToneMapShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	vertexShaderBuffer = 0;
 	pixelShaderBuffer = 0;
 
-	// ¹öÅØ½º ½¦ÀÌ´õ ÄÚµå ÄÄÆÄÀÏ
+	// ë²„í…ìŠ¤ ì‰ì´ë” ì½”ë“œ ì»´íŒŒì¼
 	result = D3DCompileFromFile(vsFilename, NULL, NULL, "FullscreenVS", "vs_5_0", D3D10_SHADER_ENABLE_STRICTNESS, 0,
 		&vertexShaderBuffer, &errorMessage);
 	if (FAILED(result))
 	{
-		// ¼ÎÀÌ´õ ÄÄÆÄÀÏ¿¡ ½ÇÆÐÇÏ¸é ¿À·ù ¸Þ½ÃÁö°¡ ÀÛ¼ºµÇ¾úÀ» °ÍÀÔ´Ï´Ù.
+		// ì…°ì´ë” ì»´íŒŒì¼ì— ì‹¤íŒ¨í•˜ë©´ ì˜¤ë¥˜ ë©”ì‹œì§€ê°€ ìž‘ì„±ë˜ì—ˆì„ ê²ƒìž…ë‹ˆë‹¤.
 		if (errorMessage)
 		{
 			OutputShaderErrorMessage(errorMessage, hwnd, vsFilename);
 		}
-		// ¿À·ù ¸Þ½ÃÁö°¡ ¾øÀ¸¸é ¼ÎÀÌ´õ ÆÄÀÏÀ» Ã£Áö ¸øÇÑ °ÍÀÔ´Ï´Ù.
+		// ì˜¤ë¥˜ ë©”ì‹œì§€ê°€ ì—†ìœ¼ë©´ ì…°ì´ë” íŒŒì¼ì„ ì°¾ì§€ ëª»í•œ ê²ƒìž…ë‹ˆë‹¤.
 		else
 		{
 			MessageBox(hwnd, vsFilename, L"Missing Shader File", MB_OK);
@@ -103,17 +103,17 @@ bool ToneMapShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 		return false;
 	}
 
-	// ÇÈ¼¿ ¼ÎÀÌ´õ ÄÚµå¸¦ ÄÄÆÄÀÏÇÕ´Ï´Ù.
+	// í”½ì…€ ì…°ì´ë” ì½”ë“œë¥¼ ì»´íŒŒì¼í•©ë‹ˆë‹¤.
 	result = D3DCompileFromFile(psFilename, NULL, NULL, "ToneMapPS", "ps_5_0", D3D10_SHADER_ENABLE_STRICTNESS, 0,
 		&pixelShaderBuffer, &errorMessage);
 	if (FAILED(result))
 	{
-		// ¼ÎÀÌ´õ ÄÄÆÄÀÏ¿¡ ½ÇÆÐÇÏ¸é ¿À·ù ¸Þ½ÃÁö°¡ ÀÛ¼ºµÇ¾úÀ» °ÍÀÔ´Ï´Ù.
+		// ì…°ì´ë” ì»´íŒŒì¼ì— ì‹¤íŒ¨í•˜ë©´ ì˜¤ë¥˜ ë©”ì‹œì§€ê°€ ìž‘ì„±ë˜ì—ˆì„ ê²ƒìž…ë‹ˆë‹¤.
 		if (errorMessage)
 		{
 			OutputShaderErrorMessage(errorMessage, hwnd, psFilename);
 		}
-		// ¿À·ù ¸Þ½ÃÁö°¡ ¾øÀ¸¸é ÆÄÀÏÀ» Ã£Áö ¸øÇÑ °ÍÀÔ´Ï´Ù.
+		// ì˜¤ë¥˜ ë©”ì‹œì§€ê°€ ì—†ìœ¼ë©´ íŒŒì¼ì„ ì°¾ì§€ ëª»í•œ ê²ƒìž…ë‹ˆë‹¤.
 		else
 		{
 			MessageBox(hwnd, psFilename, L"Missing Shader File", MB_OK);
@@ -122,21 +122,21 @@ bool ToneMapShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 		return false;
 	}
 
-	// ¹öÆÛ·ÎºÎÅÍ ¹öÅØ½º ¼ÎÀÌ´õ¸¦ »ý¼ºÇÕ´Ï´Ù.
+	// ë²„í¼ë¡œë¶€í„° ë²„í…ìŠ¤ ì…°ì´ë”ë¥¼ ìƒì„±í•©ë‹ˆë‹¤.
 	result = device->CreateVertexShader(vertexShaderBuffer->GetBufferPointer(), vertexShaderBuffer->GetBufferSize(), NULL, &m_vertexShader);
 	if (FAILED(result))
 	{
 		return false;
 	}
 
-	// ¹öÆÛ·ÎºÎÅÍ ÇÈ¼¿ ¼ÎÀÌ´õ¸¦ »ý¼ºÇÕ´Ï´Ù.
+	// ë²„í¼ë¡œë¶€í„° í”½ì…€ ì…°ì´ë”ë¥¼ ìƒì„±í•©ë‹ˆë‹¤.
 	result = device->CreatePixelShader(pixelShaderBuffer->GetBufferPointer(), pixelShaderBuffer->GetBufferSize(), NULL, &m_pixelShader);
 	if (FAILED(result))
 	{
 		return false;
 	}
 
-	// ´õ ÀÌ»ó ÇÊ¿äÇÏÁö ¾ÊÀ¸¹Ç·Î ¹öÅØ½º ¼ÎÀÌ´õ ¹öÆÛ¿Í ÇÈ¼¿ ¼ÎÀÌ´õ ¹öÆÛ¸¦ ÇØÁ¦ÇÕ´Ï´Ù.
+	// ë” ì´ìƒ í•„ìš”í•˜ì§€ ì•Šìœ¼ë¯€ë¡œ ë²„í…ìŠ¤ ì…°ì´ë” ë²„í¼ì™€ í”½ì…€ ì…°ì´ë” ë²„í¼ë¥¼ í•´ì œí•©ë‹ˆë‹¤.
 	vertexShaderBuffer->Release();
 	vertexShaderBuffer = 0;
 
@@ -157,7 +157,7 @@ bool ToneMapShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	samplerDesc.MinLOD = 0;
 	samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
 
-	// ÅØ½ºÃ³ »ùÇÃ·¯ »óÅÂ¸¦ »ý¼ºÇÕ´Ï´Ù.
+	// í…ìŠ¤ì²˜ ìƒ˜í”ŒëŸ¬ ìƒíƒœë¥¼ ìƒì„±í•©ë‹ˆë‹¤.
 	result = device->CreateSamplerState(&samplerDesc, &m_sampleState);
 	if (FAILED(result))
 	{
@@ -171,7 +171,7 @@ bool ToneMapShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	toneMapBufferDesc.MiscFlags = 0;
 	toneMapBufferDesc.StructureByteStride = 0;
 
-	// Åæ ¸Ê »ó¼ö ¹öÆÛ¸¦ »ý¼ºÇÕ´Ï´Ù.
+	// í†¤ ë§µ ìƒìˆ˜ ë²„í¼ë¥¼ ìƒì„±í•©ë‹ˆë‹¤.
 	result = device->CreateBuffer(&toneMapBufferDesc, NULL, &m_toneMapBuffer);
 	if (FAILED(result))
 	{
@@ -195,14 +195,14 @@ void ToneMapShaderClass::ShutdownShader()
 		m_sampleState = 0;
 	}
 
-	// ÇÈ¼¿ ¼ÎÀÌ´õ¸¦ ÇØÁ¦ÇÕ´Ï´Ù.
+	// í”½ì…€ ì…°ì´ë”ë¥¼ í•´ì œí•©ë‹ˆë‹¤.
 	if (m_pixelShader)
 	{
 		m_pixelShader->Release();
 		m_pixelShader = 0;
 	}
 
-	// ¹öÅØ½º ¼ÎÀÌ´õ¸¦ ÇØÁ¦ÇÕ´Ï´Ù.
+	// ë²„í…ìŠ¤ ì…°ì´ë”ë¥¼ í•´ì œí•©ë‹ˆë‹¤.
 	if (m_vertexShader)
 	{
 		m_vertexShader->Release();
@@ -219,29 +219,29 @@ void ToneMapShaderClass::OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND
 	ofstream fout;
 
 
-	// ¿À·ù ¸Þ½ÃÁö ÅØ½ºÆ® ¹öÆÛ¿¡ ´ëÇÑ Æ÷ÀÎÅÍ¸¦ °¡Á®¿É´Ï´Ù.
+	// ì˜¤ë¥˜ ë©”ì‹œì§€ í…ìŠ¤íŠ¸ ë²„í¼ì— ëŒ€í•œ í¬ì¸í„°ë¥¼ ê°€ì ¸ì˜µë‹ˆë‹¤.
 	compileErrors = (char*)(errorMessage->GetBufferPointer());
 
-	// ¸Þ½ÃÁöÀÇ ±æÀÌ¸¦ °¡Á®¿É´Ï´Ù.
+	// ë©”ì‹œì§€ì˜ ê¸¸ì´ë¥¼ ê°€ì ¸ì˜µë‹ˆë‹¤.
 	bufferSize = errorMessage->GetBufferSize();
 
-	// ¿À·ù ¸Þ½ÃÁö¸¦ ±â·ÏÇÒ ÆÄÀÏÀ» ¿±´Ï´Ù.
+	// ì˜¤ë¥˜ ë©”ì‹œì§€ë¥¼ ê¸°ë¡í•  íŒŒì¼ì„ ì—½ë‹ˆë‹¤.
 	fout.open("shader-error.txt");
 
-	// ¿À·ù ¸Þ½ÃÁö¸¦ ±â·ÏÇÕ´Ï´Ù.
+	// ì˜¤ë¥˜ ë©”ì‹œì§€ë¥¼ ê¸°ë¡í•©ë‹ˆë‹¤.
 	for (i = 0; i < bufferSize; i++)
 	{
 		fout << compileErrors[i];
 	}
 
-	// ÆÄÀÏÀ» ´Ý½À´Ï´Ù.
+	// íŒŒì¼ì„ ë‹«ìŠµë‹ˆë‹¤.
 	fout.close();
 
-	// ¿À·ù ¸Þ½ÃÁö¸¦ ÇØÁ¦ÇÕ´Ï´Ù.
+	// ì˜¤ë¥˜ ë©”ì‹œì§€ë¥¼ í•´ì œí•©ë‹ˆë‹¤.
 	errorMessage->Release();
 	errorMessage = 0;
 
-	// »ç¿ëÀÚ¿¡°Ô ÄÄÆÄÀÏ ¿À·ù¸¦ È®ÀÎÇÏµµ·Ï ÅØ½ºÆ® ÆÄÀÏ È®ÀÎÀ» ¾Ë¸®´Â ¸Þ½ÃÁö Ã¢À» ¶ç¿ó´Ï´Ù.
+	// ì‚¬ìš©ìžì—ê²Œ ì»´íŒŒì¼ ì˜¤ë¥˜ë¥¼ í™•ì¸í•˜ë„ë¡ í…ìŠ¤íŠ¸ íŒŒì¼ í™•ì¸ì„ ì•Œë¦¬ëŠ” ë©”ì‹œì§€ ì°½ì„ ë„ì›ë‹ˆë‹¤.
 	MessageBox(hwnd, L"Error compiling shader.  Check shader-error.txt for message.", shaderFilename, MB_OK);
 
 	return;
@@ -259,43 +259,43 @@ bool ToneMapShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 		return false;
 	}
 
-	// Åæ ¸Ê »ó¼ö ¹öÆÛ¿¡ ´ëÇÑ Æ÷ÀÎÅÍ¸¦ °¡Á®¿É´Ï´Ù.
+	// í†¤ ë§µ ìƒìˆ˜ ë²„í¼ì— ëŒ€í•œ í¬ì¸í„°ë¥¼ ê°€ì ¸ì˜µë‹ˆë‹¤.
 	dataPtr = (ToneMapBufferType*)mappedResource.pData;
 
-	// Åæ ¸Ê »ó¼ö ¹öÆÛ¿¡ µ¥ÀÌÅÍ¸¦ º¹»çÇÕ´Ï´Ù.
+	// í†¤ ë§µ ìƒìˆ˜ ë²„í¼ì— ë°ì´í„°ë¥¼ ë³µì‚¬í•©ë‹ˆë‹¤.
 	dataPtr->exposure = exposure;
 	dataPtr->toneMapEnable = exposureEnable ? 1.0f : 0.0f;
 	dataPtr->gammaEnable = gammaEnable ? 1.0f : 0.0f;
 
-	// ¹öÆÛÀÇ ¸ÅÇÎÀ» ÇØÁ¦ÇÕ´Ï´Ù.
+	// ë²„í¼ì˜ ë§¤í•‘ì„ í•´ì œí•©ë‹ˆë‹¤.
 	deviceContext->Unmap(m_toneMapBuffer, 0);
 
-	// Åæ ¸Ê »ó¼ö ¹öÆÛ¸¦ ÇÈ¼¿ ¼ÎÀÌ´õ¿¡ ¼³Á¤ÇÕ´Ï´Ù.
+	// í†¤ ë§µ ìƒìˆ˜ ë²„í¼ë¥¼ í”½ì…€ ì…°ì´ë”ì— ì„¤ì •í•©ë‹ˆë‹¤.
 	deviceContext->PSSetConstantBuffers(0, 1, &m_toneMapBuffer);
 
-	// SetShaderParameters ÇÔ¼ö´Â ÀÌÁ¦ ÇÈ¼¿ ¼ÎÀÌ´õ¿¡ ÅØ½ºÃ³¸¦ ¼³Á¤ÇÏ´Â ±â´ÉÀ» Æ÷ÇÔÇÏµµ·Ï ÀÌÀü Æ©Åä¸®¾ó¿¡¼­ ¼öÁ¤µÇ¾ú½À´Ï´Ù.
-	// ÇÈ¼¿ ¼ÎÀÌ´õ¿¡ ¼ÎÀÌ´õ ÅØ½ºÃ³ ¸®¼Ò½º¸¦ ¼³Á¤ÇÕ´Ï´Ù.
+	// SetShaderParameters í•¨ìˆ˜ëŠ” ì´ì œ í”½ì…€ ì…°ì´ë”ì— í…ìŠ¤ì²˜ë¥¼ ì„¤ì •í•˜ëŠ” ê¸°ëŠ¥ì„ í¬í•¨í•˜ë„ë¡ ì´ì „ íŠœí† ë¦¬ì–¼ì—ì„œ ìˆ˜ì •ë˜ì—ˆìŠµë‹ˆë‹¤.
+	// í”½ì…€ ì…°ì´ë”ì— ì…°ì´ë” í…ìŠ¤ì²˜ ë¦¬ì†ŒìŠ¤ë¥¼ ì„¤ì •í•©ë‹ˆë‹¤.
 	deviceContext->PSSetShaderResources(0, 1, &texture);
 	return true;
 }
 
-// RenderShader´Â Æú¸®°ïÀ» ·»´õ¸µÇÏ±â À§ÇØ ¼ÎÀÌ´õ Å×Å©´ÐÀ» È£ÃâÇÕ´Ï´Ù.
+// RenderShaderëŠ” í´ë¦¬ê³¤ì„ ë Œë”ë§í•˜ê¸° ìœ„í•´ ì…°ì´ë” í…Œí¬ë‹‰ì„ í˜¸ì¶œí•©ë‹ˆë‹¤.
 void ToneMapShaderClass::RenderShader(ID3D11DeviceContext* deviceContext)
 {
-	// ¹öÅØ½º ÀÔ·Â ·¹ÀÌ¾Æ¿ôÀ» ¼³Á¤ÇÕ´Ï´Ù.
+	// ë²„í…ìŠ¤ ìž…ë ¥ ë ˆì´ì•„ì›ƒì„ ì„¤ì •í•©ë‹ˆë‹¤.
 	deviceContext->IASetInputLayout(nullptr);
-	// ¾ÕÀÇ Draw°¡ ³²±ä »óÅÂ¿¡ ±â´ëÁö ¾Ê°í Á÷Á¢ ¼³Á¤ÇÕ´Ï´Ù.
+	// ì•žì˜ Drawê°€ ë‚¨ê¸´ ìƒíƒœì— ê¸°ëŒ€ì§€ ì•Šê³  ì§ì ‘ ì„¤ì •í•©ë‹ˆë‹¤.
 	deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-	// ¼ÎÀÌ´õ¿Í »ùÇÃ·¯¸¦ ¼³Á¤ÇÕ´Ï´Ù.
+	// ì…°ì´ë”ì™€ ìƒ˜í”ŒëŸ¬ë¥¼ ì„¤ì •í•©ë‹ˆë‹¤.
 	deviceContext->VSSetShader(m_vertexShader, NULL, 0);
 	deviceContext->PSSetShader(m_pixelShader, NULL, 0);
 	deviceContext->PSSetSamplers(0, 1, &m_sampleState);
 
-	// »ï°¢ÇüÀ» ·»´õ¸µÇÕ´Ï´Ù.
+	// ì‚¼ê°í˜•ì„ ë Œë”ë§í•©ë‹ˆë‹¤.
 	deviceContext->Draw(3, 0);
 
-	// ´ÙÀ½ ÇÁ·¹ÀÓ¿¡ m_SceneRT¸¦ ·»´õ Å¸±êÀ¸·Î ´Ù½Ã ¾µ ¼ö ÀÖµµ·Ï SRV ½½·ÔÀ» ºñ¿ó´Ï´Ù.
+	// ë‹¤ìŒ í”„ë ˆìž„ì— m_SceneRTë¥¼ ë Œë” íƒ€ê¹ƒìœ¼ë¡œ ë‹¤ì‹œ ì“¸ ìˆ˜ ìžˆë„ë¡ SRV ìŠ¬ë¡¯ì„ ë¹„ì›ë‹ˆë‹¤.
 	ID3D11ShaderResourceView* nullSRV = nullptr;
 	deviceContext->PSSetShaderResources(0, 1, &nullSRV);
 

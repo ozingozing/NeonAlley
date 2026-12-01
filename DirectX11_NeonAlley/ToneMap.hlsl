@@ -11,8 +11,8 @@ cbuffer ToneMapBuffer : register(b0)
 {
     float exposure;
     float toneMapEnabled;
-    float gammaEnabled; // »õ·Î Ãß°¡ (padding ÇÑ Ä­À» ¾¸)
-    float padding; // ³²Àº ÇÑ Ä­
+    float gammaEnabled; // ìƒˆë¡œ ì¶”ê°€ (padding í•œ ì¹¸ì„ ì”€)
+    float padding; // ë‚¨ì€ í•œ ì¹¸
 };
 
 VSOut FullscreenVS(uint id : SV_VertexID)
@@ -29,10 +29,10 @@ float4 ToneMapPS(VSOut input) : SV_TARGET
 {
     float3 hdr = sceneTexture.Sample(pointSampler, input.uv).rgb * exposure;
     
-    float3 mapped = (toneMapEnabled > 0.5) ? hdr / (1.0 + hdr) // Åæ¸ÅÇÎ
-                                           : saturate(hdr); // ±×³É ÀÚ¸£±â
+    float3 mapped = (toneMapEnabled > 0.5) ? hdr / (1.0 + hdr) // í†¤ë§¤í•‘
+                                           : saturate(hdr); // ê·¸ëƒ¥ ìžë¥´ê¸°
     
-    // ¼±Çü(Linear) -> sRGB °¨¸¶ ÀÎÄÚµù (Áö¼ö·Î 1.0 / 2.2 Á¦°ö)
+    // ì„ í˜•(Linear) -> sRGB ê°ë§ˆ ì¸ì½”ë”© (ì§€ìˆ˜ë¡œ 1.0 / 2.2 ì œê³±)
     mapped = gammaEnabled > 0.5 ? pow(max(mapped, 0.0), 1.0 / 2.2) : mapped;
     
     return float4(mapped, 1.0);

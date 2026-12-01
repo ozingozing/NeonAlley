@@ -14,8 +14,8 @@ public:
     {
 		float exposure;
 		float toneMapEnable;    
-        float gammaEnable;   // HLSL°ú °°Àº ¼ø¼­
-        float padding;       // XMFLOAT2 ¡æ float ÇÏ³ª
+        float gammaEnable;   // HLSLê³¼ ê°™ì€ ìˆœì„œ
+        float padding;       // XMFLOAT2 â†’ float í•˜ë‚˜
     };
 
     ToneMapShaderClass();
@@ -31,9 +31,9 @@ private:
     void ShutdownShader();
     void OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND hwnd, WCHAR* shaderFilename);
 
-    // ¼ÎÀÌ´õ¿¡ ¸Å°³º¯¼ö¸¦ ¼³Á¤ÇÏ´Â ÇÔ¼ö
+    // ì…°ì´ë”ì— ë§¤ê°œë³€ìˆ˜ë¥¼ ì„¤ì •í•˜ëŠ” í•¨ìˆ˜
     bool SetShaderParameters(ID3D11DeviceContext*, float, bool, bool, ID3D11ShaderResourceView*);
-    // ¼ÎÀÌ´õ¸¦ »ç¿ëÇÏ¿© ·»´õ¸µÇÏ´Â ÇÔ¼ö
+    // ì…°ì´ë”ë¥¼ ì‚¬ìš©í•˜ì—¬ ë Œë”ë§í•˜ëŠ” í•¨ìˆ˜
     void RenderShader(ID3D11DeviceContext*);
 
 private:

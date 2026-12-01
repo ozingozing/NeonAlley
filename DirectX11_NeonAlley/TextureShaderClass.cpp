@@ -1,4 +1,4 @@
-﻿////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 // 파일명: textureshaderclass.cpp
 ////////////////////////////////////////////////////////////////////////////////
 #include "textureshaderclass.h"
@@ -12,6 +12,7 @@ TextureShaderClass::TextureShaderClass()
 	m_layout = 0;
 	m_matrixBuffer = 0;
 	m_uvBuffer = 0;
+	m_lightBuffer = 0;
 	// 새로운 샘플러 변수가 클래스 생성자에서 null로 설정됩니다.
 	m_sampleState = 0;
 }
@@ -70,12 +71,20 @@ void TextureShaderClass::Shutdown()
 // Render 함수는 이제 텍스처 리소스에 대한 포인터인 texture라는 새로운 매개변수를 받습니다.
 // 이 포인터는 셰이더가 텍스처를 설정하고 렌더링에 사용할 수 있도록 SetShaderParameters 함수로 전달됩니다.
 bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount, XMMATRIX worldMatrix, XMMATRIX viewMatrix,
-	XMMATRIX projectionMatrix, ID3D11ShaderResourceView* texture, XMFLOAT2 uvTiling)
+	XMMATRIX projectionMatrix,
+	ID3D11ShaderResourceView* texture,
+	XMFLOAT2 uvTiling,
+	XMFLOAT3 ambientColor)
 {
 	bool result;
 
 	// 렌더링에 사용할 셰이더 매개변수를 설정합니다.
-	result = SetShaderParameters(deviceContext, worldMatrix, viewMatrix, projectionMatrix, texture, uvTiling);
+	result = SetShaderParameters(
+		deviceContext,
+		worldMatrix,
+		viewMatrix,
+		projectionMatrix,
+		texture, uvTiling, ambientColor);
 	if (!result)
 	{
 		return false;
@@ -94,10 +103,11 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	ID3D10Blob* errorMessage;
 	ID3D10Blob* vertexShaderBuffer;
 	ID3D10Blob* pixelShaderBuffer;
-	D3D11_INPUT_ELEMENT_DESC polygonLayout[2];
+	D3D11_INPUT_ELEMENT_DESC polygonLayout[3];
 	unsigned int numElements;
 	D3D11_BUFFER_DESC matrixBufferDesc;
 	D3D11_BUFFER_DESC uvBufferDesc;
+	D3D11_BUFFER_DESC lightBufferDesc;
 	// 이 함수에서 설정될 텍스처 샘플러의 설명을 담을 새로운 변수입니다.
 	D3D11_SAMPLER_DESC samplerDesc;
 
@@ -178,6 +188,14 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	polygonLayout[1].AlignedByteOffset = D3D11_APPEND_ALIGNED_ELEMENT;
 	polygonLayout[1].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
 	polygonLayout[1].InstanceDataStepRate = 0;
+	// 노멀: 점광원 계산에서 "이 면이 빛을 정면으로 받는지"를 판단하는 데 쓴다
+	polygonLayout[2].SemanticName = "NORMAL";							// HLSL의 float3 normal : NORMAL 과 이름으로 짝지어짐
+	polygonLayout[2].SemanticIndex = 0;									// NORMAL0 (노멀이 하나뿐이라 0)
+	polygonLayout[2].Format = DXGI_FORMAT_R32G32B32_FLOAT;				// float 3개 = XMFLOAT3 normal
+	polygonLayout[2].InputSlot = 0;										// 위치, UV와 같은 정점 버퍼(0번 슬롯)에 들어 있음
+	polygonLayout[2].AlignedByteOffset = D3D11_APPEND_ALIGNED_ELEMENT;	// UV 바로 뒤 (위치 12 + UV 8 = 20바이트 지점)
+	polygonLayout[2].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;		// 정점마다 다른 값 (인스턴스마다가 아님)
+	polygonLayout[2].InstanceDataStepRate = 0;							// 정점 데이터라서 0
 
 	// 레이아웃의 요소 개수를 얻습니다.
 	numElements = sizeof(polygonLayout) / sizeof(polygonLayout[0]);
@@ -211,7 +229,7 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	{
 		return false;
 	}
-	
+
 	// UV 반복 횟수 상수 버퍼. 행렬 버퍼와 같은 방식이고 크기만 다르다
 	uvBufferDesc.Usage = D3D11_USAGE_DYNAMIC;               // 매 프레임 CPU가 값을 바꾼다
 	uvBufferDesc.ByteWidth = sizeof(UvBufferType);          // 16바이트 (16의 배수가 아니면 CreateBuffer가 실패한다)
@@ -221,6 +239,20 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	uvBufferDesc.StructureByteStride = 0;
 
 	result = device->CreateBuffer(&uvBufferDesc, NULL, &m_uvBuffer);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	// 주변광 상수 버퍼. 행렬 버퍼와 같은 방식이고 크기만 다르다
+	lightBufferDesc.Usage = D3D11_USAGE_DYNAMIC;               // 매 프레임 CPU가 값을 바꾼다
+	lightBufferDesc.ByteWidth = sizeof(LightBufferType);          // 16바이트 (16의 배수가 아니면 CreateBuffer가 실패한다)
+	lightBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;    // 상수 버퍼로 쓴다
+	lightBufferDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;   // CPU가 Map으로 써넣을 수 있게
+	lightBufferDesc.MiscFlags = 0;
+	lightBufferDesc.StructureByteStride = 0;
+
+	result = device->CreateBuffer(&lightBufferDesc, NULL, &m_lightBuffer);
 	if (FAILED(result))
 	{
 		return false;
@@ -267,12 +299,19 @@ void TextureShaderClass::ShutdownShader()
 		m_sampleState = 0;
 	}
 
+	// 주변광 상수 버퍼를 해제합니다.
+	if (m_lightBuffer)
+	{
+		m_lightBuffer->Release();
+		m_lightBuffer = 0;
+	}
+
 	// UV 상수 버퍼를 해제합니다.
 	if (m_uvBuffer)
 	{
 		m_uvBuffer->Release();
 		m_uvBuffer = 0;
-	}	
+	}
 
 	// 행렬 상수 버퍼를 해제합니다.
 	if (m_matrixBuffer)
@@ -342,13 +381,18 @@ void TextureShaderClass::OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND
 // SetShaderParameters 함수는 이제 텍스처 리소스에 대한 포인터를 입력으로 받아서,
 // 새로운 텍스처 리소스 포인터를 사용하여 셰이더에 할당합니다.
 // 버퍼 렌더링이 발생하기 전에 텍스처가 설정되어야 함에 유의하세요.
-bool TextureShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext, XMMATRIX worldMatrix, XMMATRIX viewMatrix,
-	XMMATRIX projectionMatrix, ID3D11ShaderResourceView* texture, XMFLOAT2 uvTiling)
+bool TextureShaderClass::SetShaderParameters(
+	ID3D11DeviceContext* deviceContext,
+	XMMATRIX worldMatrix,
+	XMMATRIX viewMatrix,
+	XMMATRIX projectionMatrix,
+	ID3D11ShaderResourceView* texture, XMFLOAT2 uvTiling, XMFLOAT3 ambientColor)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
 	MatrixBufferType* dataPtr;
 	UvBufferType* uvDataPtr;
+	LightBufferType* lightDataPtr;
 	unsigned int bufferNumber;
 
 	// 셰이더를 준비하기 위해 행렬들을 전치(Transpose)합니다.
@@ -373,7 +417,7 @@ bool TextureShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 
 	// 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_matrixBuffer, 0);
-	
+
 	// UV 상수 버퍼를 잠금합니다.
 	result = deviceContext->Map(m_uvBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 	if (FAILED(result))
@@ -390,6 +434,23 @@ bool TextureShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 
 	// UV 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_uvBuffer, 0);
+	
+	// 주변광 상수 버퍼를 잠금합니다.
+	result = deviceContext->Map(m_lightBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	// 주변광 상수 버퍼의 데이터에 대한 포인터를 가져옵니다.
+	lightDataPtr = (LightBufferType*)mappedResource.pData;
+
+	// 주변광 색상을 상수 버퍼에 복사합니다.
+	lightDataPtr->ambientColor = ambientColor;
+	lightDataPtr->padding = 0.0f;
+
+	// 주변광 상수 버퍼를 잠금 해제합니다.
+	deviceContext->Unmap(m_lightBuffer, 0);
 
 	// 버텍스 셰이더에서 상수 버퍼의 위치를 설정합니다.
 	bufferNumber = 0;
@@ -400,6 +461,10 @@ bool TextureShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 	// UV 상수 버퍼를 버텍스 셰이더에 설정합니다.
 	bufferNumber = 1;
 	deviceContext->VSSetConstantBuffers(bufferNumber, 1, &m_uvBuffer);
+
+	// 주변광 상수 버퍼를 픽셀 셰이더에 설정합니다.
+	bufferNumber = 2;
+	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_lightBuffer);
 
 	// SetShaderParameters 함수는 이제 픽셀 셰이더에 텍스처를 설정하는 기능을 포함하도록 이전 튜토리얼에서 수정되었습니다.
 		// 픽셀 셰이더에 셰이더 텍스처 리소스를 설정합니다.

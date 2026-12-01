@@ -33,6 +33,7 @@ struct VertexInputType
     // 이전의 색상 대신 텍스처 좌표(UV)를 사용합니다. 
     // U, V 두 개의 부동 소수점을 가지므로 float2 타입을 사용하며 시맨틱은 TEXCOORD0입니다.
     float2 tex : TEXCOORD0;
+    float3 normal : NORMAL;
 };
 
 // 픽셀 셰이더 입력 구조체 (정점 셰이더 출력)
@@ -40,6 +41,8 @@ struct PixelInputType
 {
     float4 position : SV_POSITION;
     float2 tex : TEXCOORD0;
+    float3 worldPos : TEXCOORD1;
+    float3 normal : NORMAL;
 };
 
 // UV 버퍼: 오브젝트마다 텍스처를 몇 번 반복할지 (u 방향, v 방향)
@@ -47,6 +50,12 @@ cbuffer UvBuffer : register(b1)
 {
     float2 uvTiling;
     float2 uvPadding; // 상수 버퍼는 16바이트 단위라서 채워 넣는 자리
+};
+
+cbuffer LightBufferType : register(b2)
+{
+    float3 ambientColor;
+    float padding;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -62,12 +71,20 @@ PixelInputType TextureVertexShader(VertexInputType input)
 
     // 정점 위치를 월드, 뷰, 투영 행렬과 곱하여 화면상의 좌표로 계산합니다.
     output.position = mul(input.position, worldMatrix);
+    
+    // 월드 좌표를 픽셀 셰이더로 전달합니다.
+    output.worldPos = mul(input.position, worldMatrix).xyz;
+    
     output.position = mul(output.position, viewMatrix);
     output.position = mul(output.position, projectionMatrix);
 
     // 입력받은 텍스처 좌표를 복사하여 픽셀 셰이더로 전달합니다.
     output.tex = input.tex * uvTiling;
 
+    // 노멀은 "방향"이라 이동(4번째 줄)은 빼고 3x3(회전 + 크기)만 곱한다
+    // 건물 scale이 (3, 6, 3)처럼 축마다 달라서 길이가 1이 아니게 되므로 다시 1로 맞춘다
+    output.normal = normalize(mul(input.normal, (float3x3) worldMatrix));
+    
     return output;
 }
 
@@ -86,6 +103,11 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
 
     // 선형 디코드
     textureColor.rgb = pow(textureColor.rgb, 2.2);
+    
+    textureColor.rgb *= ambientColor;
+    
+    // [디버그] 노멀(-1 ~ 1)을 색(0 ~ 1)으로 바꿔서 보기. 확인 끝나면 지우고 아래 원래 줄로
+    //return float4(input.normal * 0.5f + 0.5f, 1.0f);
     
     return textureColor;
 }

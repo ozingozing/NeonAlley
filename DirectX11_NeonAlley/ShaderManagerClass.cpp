@@ -1,4 +1,4 @@
-﻿////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 // 파일명: shadermanagerclass.cpp
 // 역할: ShaderManagerClass의 멤버 함수들을 구현하며, 개별 셰이더의 생명주기와
 //       렌더링 파이프라인 호출을 중앙 제어합니다.
@@ -127,7 +127,7 @@ bool ShaderManagerClass::RenderTextureShader(ID3D11DeviceContext* deviceContext,
     bool result;
 
     // 내부 텍스처 셰이더 객체에 렌더링 명령 위임
-    result = m_TextureShader->Render(deviceContext, indexCount, worldMatrix, viewMatrix, projectionMatrix, texture, XMFLOAT2(1.0f, 1.0f));
+    result = m_TextureShader->Render(deviceContext, indexCount, worldMatrix, viewMatrix, projectionMatrix, texture, XMFLOAT2(1.0f, 1.0f), XMFLOAT3(1.0f, 1.0f, 1.0f));
     if (!result)
     {
         return false;
