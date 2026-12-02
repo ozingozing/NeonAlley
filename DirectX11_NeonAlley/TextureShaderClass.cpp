@@ -73,9 +73,7 @@ void TextureShaderClass::Shutdown()
 bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount, XMMATRIX worldMatrix, XMMATRIX viewMatrix,
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
-	XMFLOAT2 uvTiling,
-	XMFLOAT3 ambientColor,
-	const PointLight& pointLight)
+	XMFLOAT2 uvTiling)
 {
 	bool result;
 
@@ -85,7 +83,7 @@ bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCou
 		worldMatrix,
 		viewMatrix,
 		projectionMatrix,
-		texture, uvTiling, ambientColor, pointLight);
+		texture, uvTiling);
 	if (!result)
 	{
 		return false;
@@ -93,6 +91,43 @@ bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCou
 
 	// 이제 셰이더를 사용하여 준비된 버퍼를 렌더링합니다.
 	RenderShader(deviceContext, indexCount);
+
+	return true;
+}
+
+bool TextureShaderClass::SetLights(ID3D11DeviceContext* device, XMFLOAT3 ambient, const PointLight* lights, int count)
+{
+	HRESULT result;
+	D3D11_MAPPED_SUBRESOURCE mappedResource;
+	LightBufferType* lightDataPtr;
+
+	// 배열 밖에 쓰지 않도록 0 ~ MAX_LIGHTS 사이로 제한합니다.
+	if (count < 0) count = 0;
+	if (count > MAX_LIGHTS) count = MAX_LIGHTS;
+	if (count > 0 && lights == nullptr) return false;
+
+	result = device->Map(m_lightBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+	if(FAILED(result))
+	{
+		return false;
+	}
+
+	lightDataPtr = (LightBufferType*)mappedResource.pData;
+	lightDataPtr->ambientColor = ambient;
+	lightDataPtr->lightCount = count;
+
+	for(int i = 0; i < count; i++)
+	{
+		lightDataPtr->pointLights[i] = lights[i];
+	}
+	for(int i = count; i < MAX_LIGHTS; i++)
+	{
+		lightDataPtr->pointLights[i] = {};
+	}
+
+	device->Unmap(m_lightBuffer, 0);
+
+	device->PSSetConstantBuffers(2, 1, &m_lightBuffer);
 
 	return true;
 }
@@ -388,14 +423,12 @@ bool TextureShaderClass::SetShaderParameters(
 	XMMATRIX viewMatrix,
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
-	XMFLOAT2 uvTiling, XMFLOAT3 ambientColor,
-	const PointLight& pointLight)
+	XMFLOAT2 uvTiling)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
 	MatrixBufferType* dataPtr;
 	UvBufferType* uvDataPtr;
-	LightBufferType* lightDataPtr;
 	unsigned int bufferNumber;
 
 	// 셰이더를 준비하기 위해 행렬들을 전치(Transpose)합니다.
@@ -437,24 +470,6 @@ bool TextureShaderClass::SetShaderParameters(
 
 	// UV 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_uvBuffer, 0);
-	
-	// 주변광 상수 버퍼를 잠금합니다.
-	result = deviceContext->Map(m_lightBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
-	if (FAILED(result))
-	{
-		return false;
-	}
-
-	// 주변광 상수 버퍼의 데이터에 대한 포인터를 가져옵니다.
-	lightDataPtr = (LightBufferType*)mappedResource.pData;
-
-	// 주변광 색상을 상수 버퍼에 복사합니다.
-	lightDataPtr->ambientColor = ambientColor;
-	lightDataPtr->padding = 0.0f;
-	lightDataPtr->pointLight = pointLight;
-
-	// 주변광 상수 버퍼를 잠금 해제합니다.
-	deviceContext->Unmap(m_lightBuffer, 0);
 
 	// 버텍스 셰이더에서 상수 버퍼의 위치를 설정합니다.
 	bufferNumber = 0;
@@ -465,10 +480,6 @@ bool TextureShaderClass::SetShaderParameters(
 	// UV 상수 버퍼를 버텍스 셰이더에 설정합니다.
 	bufferNumber = 1;
 	deviceContext->VSSetConstantBuffers(bufferNumber, 1, &m_uvBuffer);
-
-	// 주변광 상수 버퍼를 픽셀 셰이더에 설정합니다.
-	bufferNumber = 2;
-	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_lightBuffer);
 
 	// SetShaderParameters 함수는 이제 픽셀 셰이더에 텍스처를 설정하는 기능을 포함하도록 이전 튜토리얼에서 수정되었습니다.
 		// 픽셀 셰이더에 셰이더 텍스처 리소스를 설정합니다.

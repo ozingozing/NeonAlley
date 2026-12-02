@@ -5,6 +5,7 @@
 /////////////
 // 전역 변수 //
 /////////////
+#define MAX_LIGHTS 8
 
 // 행렬 버퍼: 월드, 뷰, 투영 행렬을 저장하여 정점의 위치를 변환하는 데 사용합니다.
 cbuffer MatrixBuffer : register(b0)
@@ -52,14 +53,19 @@ cbuffer UvBuffer : register(b1)
     float2 uvPadding; // 상수 버퍼는 16바이트 단위라서 채워 넣는 자리
 };
 
+struct PointLight
+{
+    float3 position; // 12 bytes
+    float range; // 4 bytes  -> 합계 16 bytes (첫 번째 벡터 슬롯)
+    float3 color; // 12 bytes
+    float intensity; // 4 bytes  -> 합계 16 bytes (두 번째 벡터 슬롯)
+};
+
 cbuffer LightBufferType : register(b2)
 {
     float3 ambientColor;
-    float padding;
-    float3 lightPos; // 점광원 위치 (월드)
-    float lightRange; // 이 거리에서 빛이 0이 된다
-    float3 lightColor; // 선형 색 (디코드 안 함)
-    float lightIntensity; // 1보다 커도 된다 (HDR)
+    int lightCount; // 4 bytes  -> 합계 16 bytes (정렬 완벽 일치)
+    PointLight pointLights[MAX_LIGHTS];
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -99,7 +105,7 @@ PixelInputType TextureVertexShader(VertexInputType input)
 float4 TexturePixelShader(PixelInputType input) : SV_TARGET
 {
     float4 textureColor;
-
+    
     // HLSL의 Sample 함수를 사용하여 텍스처의 색상을 결정합니다.
     // 설정된 샘플러 상태(SampleType)와 정점 셰이더에서 넘어온 UV 좌표(input.tex)를 사용하여
     // 폴리곤 면의 해당 위치에 표시될 최종 픽셀 값을 추출합니다.
@@ -109,27 +115,31 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     textureColor.rgb = pow(textureColor.rgb, 2.2);
     
     // == 점광원 계산 ==
-    // 보간되며 짧아졌을 수 있는 노멀을 다시 길이 1로
+    // 보간되며 짧아졌을 수 있는 노멀을 다시 길이 1로 (빛과 상관없으니 반복문 밖에서 한 번만)
     float3 N = normalize(input.normal);
+    float3 lighting = ambientColor; // 주변광에서 시작해서 빛마다 더한다
     
-    float3 L = lightPos - input.worldPos;   // 이 픽셀에서 빛까지 (방향 + 거리)
-    float d = length(L);                    // 거리
-    L = L / d;                              // 방향만 남김
+    for (int i = 0; i < lightCount; i++)
+    {
+        float3 L = pointLights[i].position - input.worldPos; // 이 픽셀에서 빛까지 (방향 + 거리)
+        float d = length(L); // 거리
+        L = L / d; // 방향만 남김
     
-    // Lambertian 반사 (확산광) 계산 정면이면 1, 비스듬하면 작게, 등지면 0
-    float NdotL = max(dot(N, L), 0.0f);     
+        // Lambertian 반사 (확산광) 계산 정면이면 1, 비스듬하면 작게, 등지면 0
+        float NdotL = max(dot(N, L), 0.0f);
  
-    float x = d / lightRange;               // 반경 대비 거리 (0 = 빛 위치, 1 = 반경 끝)
-    float x2 = x * x;
-    float x4 = x2 * x2;                     // pow(x, 4) 대신 곱셈 두 번
-    float window = saturate(1.0f - x4);
-    window = window * window;               // 반경 끝에서 부드럽게 0으로
-    float atten = window / (d * d + 0.1f);  // +0.1: 네온 둘레를 더 진하게 (Karis 원래 식은 +1)
+        float x = d / pointLights[i].range; // 반경 대비 거리 (0 = 빛 위치, 1 = 반경 끝)
+        float x2 = x * x;
+        float x4 = x2 * x2; // pow(x, 4) 대신 곱셈 두 번
+        float window = saturate(1.0f - x4);
+        window = window * window; // 반경 끝에서 부드럽게 0으로
+        float atten = window / (d * d + 0.1f); // +0.1: 네온 둘레를 더 진하게 (Karis 원래 식은 +1)
     
-    float3 light = lightColor * lightIntensity * NdotL * atten;
+        lighting += pointLights[i].color * pointLights[i].intensity * NdotL * atten;
+    }
     
     // 주변광과 점광원은 더해진다 (빛은 서로 더해짐). 표면 색에 곱한다
-    textureColor.rgb *= (ambientColor + light);
+    textureColor.rgb *= lighting;
     
     return textureColor;
 }

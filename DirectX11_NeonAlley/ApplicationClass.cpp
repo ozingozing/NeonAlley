@@ -433,6 +433,13 @@ bool ApplicationClass::Render()
 	m_SceneRT->SetRenderTarget(m_Direct3D->GetDeviceContext());
 	m_SceneRT->ClearRenderTarget(m_Direct3D->GetDeviceContext(), 0.0f, 0.0f, 0.0f, 1.0f);
 
+	// Set the lights in the shader.
+	result = m_TextureShader->SetLights(m_Direct3D->GetDeviceContext(), kAmbientNight, kLights, kLightCount);
+	if(!result)
+	{
+		return false;
+	}
+
 	// Get the world, view, and projection matrices from the camera and d3d objects.
 	m_Direct3D->GetWorldMatrix(worldMatrix);
 	m_Camera->GetViewMatrix(viewMatrix);
@@ -450,7 +457,7 @@ bool ApplicationClass::Render()
 		result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
 			obj.model->GetIndexCount(),
 			worldMatrix, viewMatrix, projectionMatrix,
-			obj.model->GetTexture(), obj.uvTiling, kAmbientNight, kLightB);
+			obj.model->GetTexture(), obj.uvTiling);
 		if (!result)
 		{
 			return false;

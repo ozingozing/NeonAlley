@@ -20,6 +20,9 @@ using namespace std;
 ////////////////////////////////////////////////////////////////////////////////
 // Class name: TextureShaderClass
 ////////////////////////////////////////////////////////////////////////////////
+
+static const int MAX_LIGHTS = 8;
+
 class TextureShaderClass
 {
 public:
@@ -50,10 +53,9 @@ private:
 
 	struct LightBufferType
 	{
-		XMFLOAT3 ambientColor;   // 주변광 색상
-		float padding;           // 16바이트를 맞추기 위한 자리
-		// 점광원 관련 데이터
-		PointLight pointLight;
+		XMFLOAT3	ambientColor;   // 주변광 색상
+		int			lightCount;
+		PointLight	pointLights[MAX_LIGHTS]; // 최대 8개의 점광원
 	};
 	static_assert(sizeof(LightBufferType) % 16 == 0, "상수 버퍼는 16바이트 배수여야 한다");
 
@@ -68,8 +70,9 @@ public:
 	// 셰이더 관련 리소스를 해제하는 함수
 	void Shutdown();
 	// 모델의 텍스처를 렌더링하는 함수
-	bool Render(ID3D11DeviceContext*, int, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2, XMFLOAT3, const PointLight&);
+	bool Render(ID3D11DeviceContext*, int, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2);
 
+	bool SetLights(ID3D11DeviceContext*, XMFLOAT3 ambient, const PointLight* lights, int count);
 private:
 	// 셰이더 파일을 초기화하는 함수
 	bool InitializeShader(ID3D11Device*, HWND, WCHAR*, WCHAR*);
@@ -79,7 +82,7 @@ private:
 	void OutputShaderErrorMessage(ID3D10Blob*, HWND, WCHAR*);
 
 	// 셰이더에 매개변수를 설정하는 함수
-	bool SetShaderParameters(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2, XMFLOAT3, const PointLight&);
+	bool SetShaderParameters(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2);
 	// 셰이더를 사용하여 렌더링하는 함수
 	void RenderShader(ID3D11DeviceContext*, int);
 

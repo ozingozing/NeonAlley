@@ -44,9 +44,17 @@ namespace
 	const XMFLOAT3 kNeonOrange(1.0f, 0.45f, 0.1f);
 
 	// ===== 점광원 =====
-	// B 네온(x = -2.9)에서 골목 쪽으로 40cm 띄움 → 벽이 빛을 정면에 가깝게 받는다 (131번 글 5절)
-	//                                                 위치                         반경   색         세기
-	const TextureShaderClass::PointLight kLightB = { XMFLOAT3(-2.5f, 3.0f, -3.25f), 8.0f, kNeonPink, 8.0f };
+	// 네온마다 골목 쪽으로 40cm 띄운 점광원 (오른쪽 벽은 x가 +)
+	//   위치                               반경   색             세기
+	const TextureShaderClass::PointLight kLights[] =
+	{
+		{ XMFLOAT3(-2.5f, 3.0f, -3.25f),	8.0f, kNeonPink,	8.0f },   // B
+		{ XMFLOAT3(-2.5f, 4.0f, 9.0f),		8.0f, kNeonCyan,	8.0f },   // D
+		{ XMFLOAT3(2.5f, 3.5f, -8.0f),		8.0f, kNeonCyan,	8.0f },   // E
+		{ XMFLOAT3(2.5f, 5.0f, 7.5f),		8.0f, kNeonPink,	8.0f },   // G
+		{ XMFLOAT3(2.2f, 3.2f, -1.5f),		8.0f, kNeonOrange,	8.0f },   // F 간판
+	};
+	const int kLightCount = sizeof(kLights) / sizeof(kLights[0]);   // 줄을 추가하면 개수가 자동으로 맞는다
 }
 
 
