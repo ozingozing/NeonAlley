@@ -49,11 +49,11 @@ namespace
 	//   위치                               반경   색             세기
 	const TextureShaderClass::PointLight kLights[] =
 	{
-		{ XMFLOAT3(-2.5f, 3.0f, -3.25f),	8.0f, kNeonPink,	8.0f },   // B
-		{ XMFLOAT3(-2.5f, 4.0f, 9.0f),		8.0f, kNeonCyan,	8.0f },   // D
-		{ XMFLOAT3(2.5f, 3.5f, -8.0f),		8.0f, kNeonCyan,	8.0f },   // E
-		{ XMFLOAT3(2.5f, 5.0f, 7.5f),		8.0f, kNeonPink,	8.0f },   // G
-		{ XMFLOAT3(2.2f, 3.2f, -1.5f),		8.0f, kNeonOrange,	8.0f },   // F 간판
+		{ XMFLOAT3(-2.5f, 3.0f, -3.25f),	8.0f, kNeonPink,	8.0f, XMFLOAT3(0.0f, 0.0f, 1.75f), 0.0f },   // B
+		{ XMFLOAT3(-2.5f, 4.0f, 9.0f),		8.0f, kNeonCyan,	8.0f, XMFLOAT3(0.0f, 0.0f, 2.0f), 0.0f },   // D
+		{ XMFLOAT3(2.5f, 3.5f, -8.0f),		8.0f, kNeonCyan,	8.0f, XMFLOAT3(0.0f, 0.0f, 3.0f), 0.0f },   // E
+		{ XMFLOAT3(2.5f, 5.0f, 7.5f),		8.0f, kNeonPink,	8.0f, XMFLOAT3(0.0f, 0.0f, 3.5f), 0.0f },   // G
+		{ XMFLOAT3(2.2f, 3.2f, -1.5f),		8.0f, kNeonOrange,	8.0f, XMFLOAT3(0.0f, 0.0f, 0.0f), 0.0f },   // F 간판
 	};
 	const int kLightCount = sizeof(kLights) / sizeof(kLights[0]);   // 줄을 추가하면 개수가 자동으로 맞는다
 }

@@ -59,6 +59,8 @@ struct PointLight
     float range; // 4 bytes  -> 합계 16 bytes (첫 번째 벡터 슬롯)
     float3 color; // 12 bytes
     float intensity; // 4 bytes  -> 합계 16 bytes (두 번째 벡터 슬롯)
+    float3 halfExtent; // 중심에서 한쪽 끝까지의 벡터
+    float padding; // 4 bytes  -> 합계 16 bytes (세 번째 벡터 슬롯)
 };
 
 cbuffer LightBufferType : register(b2)
@@ -121,7 +123,16 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     
     for (int i = 0; i < lightCount; i++)
     {
-        float3 L = pointLights[i].position - input.worldPos; // 이 픽셀에서 빛까지 (방향 + 거리)
+        // 막대(네온관)는 빛의 것: 빛 중심 ± 반쪽 길이
+        float3 A = pointLights[i].position - pointLights[i].halfExtent; // 한쪽 끝
+        float3 B = pointLights[i].position + pointLights[i].halfExtent; // 다른 끝
+        float3 AB = B - A; // A → B 방향과 길이
+        
+        // P(이 픽셀)를 막대 위에 내린 위치: 0이면 A, 1이면 B
+        float t = saturate(dot(input.worldPos - A, AB) / max(dot(AB, AB), 1e-4));
+        float3 C = A + t * AB; // 막대 위에서 이 픽셀과 가장 가까운 점
+        
+        float3 L = C - input.worldPos; // 이 픽셀에서 빛까지 (방향 + 거리)
         float d = length(L); // 거리
         L = L / d; // 방향만 남김
     

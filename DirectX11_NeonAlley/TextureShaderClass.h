@@ -33,6 +33,9 @@ public:
 		float range;
 		XMFLOAT3 color;
 		float intensity;
+
+		XMFLOAT3 halfExtent; // 중심에서 한쪽 끝까지의 벡터
+		float padding;       // 16바이트 정렬을 위한 패딩
 	};
 
 private:

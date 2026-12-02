@@ -462,8 +462,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	m_prevGammaKey = gammaKey;
 
 	// 5. 카메라에 적용
-	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
+	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
+	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
 	m_Camera->Render();
 }
 
