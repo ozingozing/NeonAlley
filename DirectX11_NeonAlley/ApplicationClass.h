@@ -17,6 +17,7 @@
 #include "RenderTextureClass.h"
 #include "PositionClass.h"
 #include "TimerClass.h"
+#include "FpsClass.h"
 #include "FontClass.h"
 #include "FontShaderClass.h"
 #include "TextClass.h"
@@ -111,6 +112,7 @@ private:
 	std::vector<SceneObject> m_sceneObjects;   // 골목에 놓을 물체 목록
 	std::vector<NeonObject>  m_neonObjects;    // 네온 목록 (NeonShader로 따로 그림)
 	TimerClass* m_Timer;
+	FpsClass* m_Fps;
 	RenderTextureClass* m_SceneRT;
 	ToneMapShaderClass* m_ToneMapShader;
 	NeonShaderClass* m_NeonShader;
@@ -131,6 +133,10 @@ private:
 	bool  m_prevToggleKey = false;   // 이전 프레임에 T가 눌려 있었는지
 	bool  m_gammaEnabled = true;      // 감마 보정 켜짐 여부 (시작은 켠 상태)
 	bool  m_prevGammaKey = false;    // 이전 프레임에 G가 눌려 있었는지
-};
 
+	// FPS 관련 변수
+	char  m_fpsText[32];       // "FPS: 1234 (0.81ms)" 문자열을 담을 칸 (TextClass 최대 길이 32와 맞춤)
+	int   m_lastFps;           // 지난번에 표시한 FPS. 바뀔 때만 글자를 다시 만들기 위해
+	TextClass* m_FpsText;      // FPS 텍스트 객체
+};
 #endif

@@ -10,17 +10,20 @@ ApplicationClass::ApplicationClass()
 	m_Camera = 0;
 	m_Cube = 0;
 	m_Timer = 0;
+
 	m_SceneRT = 0;
 	m_ToneMapShader = 0;
 	m_NeonShader = 0;
 	m_FontShader = 0;
 	m_Font = 0;
 	m_Text = 0;
+	m_FpsText = 0;
 	m_neonTubeTexture = 0;
 	m_neonSignTexture = 0;
 
 	m_exposure = 1.0f;
 	m_lastExposure = -1.0f;
+	m_lastFps = -1;     // FPS는 0 이상이라 -1이면 첫 프레임에 무조건 갱신된다
 }
 
 
@@ -101,6 +104,18 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+
+	sprintf_s(m_fpsText, "FPS: 0");   // 처음 1초는 아직 셀 게 없으니까 0
+	m_FpsText = new TextClass;
+	result = m_FpsText->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(),
+		screenWidth, screenHeight, 32, m_Font, m_fpsText, 10, 40, 1.0f, 1.0f, 0.0f);
+	//                                                  ↑ y=40: Exposure(10) 아래 줄   ↑ 노란색: 구분하기 쉽게
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the FPS text object.", L"Error", MB_OK);
+		return false;
+	}
+
 	// Create and initialize the texture shader object.
 	m_TextureShader = new TextureShaderClass;
 
@@ -178,7 +193,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	m_neonObjects.push_back({ XMFLOAT3(2.9f, 3.5f, -8.0f),  XMFLOAT3(0.05f, 0.1f, 3.0f),  0.0f, kNeonCyan,   4.0f, m_neonTubeTexture->GetTexture() });  // E: z -11 ~ -5
 	m_neonObjects.push_back({ XMFLOAT3(2.9f, 5.0f,  7.5f),  XMFLOAT3(0.05f, 0.1f, 3.5f),  0.0f, kNeonPink,   4.0f, m_neonTubeTexture->GetTexture() });  // G: z 4 ~ 11
 	// F 간판: 벽(x = 3)에서 골목 쪽으로 튀어나온 판. x 1.8 ~ 3.0, y 2.6 ~ 3.8, 두께 0.1 (z 절반 0.05)
-	m_neonObjects.push_back({ XMFLOAT3(2.4f, 3.2f, -1.5f),  XMFLOAT3(0.6f,  0.6f, 0.05f), 0.0f, kNeonOrange, 4.0f, m_neonSignTexture->GetTexture()});  // F
+	m_neonObjects.push_back({ XMFLOAT3(2.4f, 3.2f, -1.5f),  XMFLOAT3(0.6f,  0.6f, 0.05f), 0.0f, kNeonOrange, 4.0f, m_neonSignTexture->GetTexture() });  // F
 
 	// Create and initialize the render to texture object.
 	m_SceneRT = new RenderTextureClass;
@@ -211,12 +226,21 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	m_Timer = new TimerClass;
 	m_Timer->Initialize();
 
+	m_Fps = new FpsClass;
+	m_Fps->Initialize();   // 반환값이 void라서 if 검사가 없다. 시작 시각을 기록한다
+
 	return true;
 }
 
 
 void ApplicationClass::Shutdown()
 {
+	if (m_Fps)
+	{
+		delete m_Fps;
+		m_Fps = 0;
+	}
+
 	// Release the timer object.
 	if (m_Timer)
 	{
@@ -299,6 +323,13 @@ void ApplicationClass::Shutdown()
 		m_Text = 0;
 	}
 
+	if (m_FpsText)
+	{
+		m_FpsText->Shutdown();
+		delete m_FpsText;
+		m_FpsText = 0;
+	}
+
 	// Release the camera object.
 	if (m_Camera)
 	{
@@ -332,6 +363,23 @@ bool ApplicationClass::Frame(InputClass* Input)
 	}
 
 	UpdateCamera(Input);
+
+	// 매 프레임 한 번씩 센다. 1초가 지나면 FpsClass가 그 개수를 FPS로 확정한다
+	m_Fps->Frame();
+
+	int fps = m_Fps->GetFps();
+	if (fps != m_lastFps)          // FPS는 1초에 한 번만 바뀐다 → 글자도 1초에 한 번만 다시 만든다
+	{                              // (UpdateText도 안에서 Map/Unmap을 해서, 매 프레임 부르면 측정이 오염된다)
+		float ms = (fps > 0) ? 1000.0f / fps : 0.0f;   // 처음 1초는 fps가 0 → 0으로 나누기 방지
+		sprintf_s(m_fpsText, "FPS: %d (%.3fms)", fps, ms);
+		result = m_FpsText->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_fpsText,
+			10, 40, 1.0f, 1.0f, 0.0f);
+		if (!result)
+		{
+			return false;
+		}
+		m_lastFps = fps;
+	}
 
 	if (m_exposure != m_lastExposure)
 	{
@@ -435,7 +483,7 @@ bool ApplicationClass::Render()
 
 	// Set the lights in the shader.
 	result = m_TextureShader->SetLights(m_Direct3D->GetDeviceContext(), kAmbientNight, kLights, kLightCount);
-	if(!result)
+	if (!result)
 	{
 		return false;
 	}
@@ -467,7 +515,7 @@ bool ApplicationClass::Render()
 	// ===== 네온: 같은 HDR 텍스처에, 깊이 버퍼 켠 상태로 (건물에 가려질 땐 가려지게) =====
 	// 가산 블렌드: 결과 = 네온 색 + 이미 그려진 벽 색. 마스크가 0인 곳은 벽 그대로 남는다
 	m_Direct3D->EnableAdditiveBlending();
-	
+
 	m_Cube->Render(m_Direct3D->GetDeviceContext());   // 전부 m_Cube라서 버퍼는 한 번만 올려도 됨
 	for (const NeonObject& neon : m_neonObjects)
 	{
@@ -523,6 +571,16 @@ bool ApplicationClass::Render()
 	{
 		return false;
 	}
+	// FPS 글자: Exposure와 똑같이 그리고, 글자 객체만 m_FpsText로 바꾼다
+	m_FpsText->Render(m_Direct3D->GetDeviceContext());   // 이 글자의 정점/인덱스 버퍼를 파이프라인에 꽂고
+	result = m_FontShader->Render(m_Direct3D->GetDeviceContext(), m_FpsText->GetIndexCount(),
+		worldMatrix, m_baseViewMatrix, orthoMatrix,
+		m_Font->GetTexture(), m_FpsText->GetPixelColor());   // 폰트 텍스처는 같이 쓰고, 색은 이 글자의 색
+	if (!result)
+	{
+		return false;
+	}
+
 
 	m_Direct3D->DisableAlphaBlending();  // 텍스트용으로 켠 블렌딩을 되돌림
 	m_Direct3D->TurnZBufferOn();

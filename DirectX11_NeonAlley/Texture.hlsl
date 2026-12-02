@@ -133,7 +133,7 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
         float x4 = x2 * x2; // pow(x, 4) 대신 곱셈 두 번
         float window = saturate(1.0f - x4);
         window = window * window; // 반경 끝에서 부드럽게 0으로
-        float atten = window / (d * d + 0.1f); // +0.1: 네온 둘레를 더 진하게 (Karis 원래 식은 +1)
+        float atten = window / (d * d + 1.0f); // +1: 빛 바로 옆이 무한대로 튀지 않게 (Karis 원래 식)
     
         lighting += pointLights[i].color * pointLights[i].intensity * NdotL * atten;
     }
