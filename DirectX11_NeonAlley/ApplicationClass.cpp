@@ -13,6 +13,9 @@ ApplicationClass::ApplicationClass()
 
 	m_SceneRT = 0;
 	m_BrightRT = 0;
+	m_BlurRT_A = 0;
+	m_BlurRT_B = 0;
+	m_BlurShader = 0;
 	
 	m_ToneMapShader = 0;
 	m_NeonShader = 0;
@@ -199,23 +202,53 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	// F 간판: 벽(x = 3)에서 골목 쪽으로 튀어나온 판. x 1.8 ~ 3.0, y 2.6 ~ 3.8, 두께 0.1 (z 절반 0.05)
 	m_neonObjects.push_back({ XMFLOAT3(2.4f, 3.2f, -1.5f),  XMFLOAT3(0.6f,  0.6f, 0.05f), 0.0f, kNeonOrange, 4.0f, m_neonSignTexture->GetTexture() });  // F
 
-	// Create and initialize the render to texture object.
+	// 장면을 그릴 HDR 텍스처 (화면 크기). 1을 넘는 값을 그대로 담는다
 	m_SceneRT = new RenderTextureClass;
 	result = m_SceneRT->Initialize(m_Direct3D->GetDevice(), screenWidth, screenHeight, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
 	if (!result)
 	{
-		MessageBox(hwnd, L"Could not initialize the render to texture object.", L"Error", MB_OK);
+		MessageBox(hwnd, L"Could not initialize the scene HDR render texture (800x600).", L"Error", MB_OK);
 		return false;
 	}
 	
+	// ===== 블룸용 텍스처: 전부 절반 크기 HDR (400x300) =====
+	// Bright: 밝은 부분만 추출한 결과
 	m_BrightRT = new RenderTextureClass;
 	result = m_BrightRT->Initialize(m_Direct3D->GetDevice(), screenWidth / 2, screenHeight / 2, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
 	if (!result)
 	{
-		MessageBox(hwnd, L"Could not initialize the render to texture object.", L"Error", MB_OK);
+		MessageBox(hwnd, L"Could not initialize the bright render texture (400x300).", L"Error", MB_OK);
 		return false;
 	}
 
+	// Blur A, B: 가로/세로 블러를 번갈아 쓰는 핑퐁용 두 장
+	m_BlurRT_A = new RenderTextureClass;
+	result = m_BlurRT_A->Initialize(m_Direct3D->GetDevice(), screenWidth / 2, screenHeight / 2, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the blur A render texture (400x300).", L"Error", MB_OK);
+		return false;
+	}
+
+	m_BlurRT_B = new RenderTextureClass;
+	result = m_BlurRT_B->Initialize(m_Direct3D->GetDevice(), screenWidth / 2, screenHeight / 2, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the blur B render texture (400x300).", L"Error", MB_OK);
+		return false;
+	}
+
+	// 블룸 텍스처 한 칸 = UV로 1/400, 1/300. 블러 패스에서 "한 칸 옆"을 읽을 때 쓴다
+	m_bloomTexel = XMFLOAT2(1.0f / (screenWidth / 2), 1.0f / (screenHeight / 2));
+
+	// 가우시안 블러 셰이더 (Bloom.hlsl의 GaussianBlurPS)
+	m_BlurShader = new BlurShaderClass;
+	result = m_BlurShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the blur shader object.", L"Error", MB_OK);
+		return false;
+	}
 
 	// Create and initialize the tone map shader object.
 	m_ToneMapShader = new ToneMapShaderClass;
@@ -301,6 +334,27 @@ void ApplicationClass::Shutdown()
 		m_neonTubeTexture->Shutdown();
 		delete m_neonTubeTexture;
 		m_neonTubeTexture = 0;
+	}
+
+	if(m_BlurShader)
+	{
+		m_BlurShader->Shutdown();
+		delete m_BlurShader;
+		m_BlurShader = 0;
+	}
+
+	if(m_BlurRT_B)
+	{
+		m_BlurRT_B->Shutdown();
+		delete m_BlurRT_B;
+		m_BlurRT_B = 0;
+	}
+
+	if(m_BlurRT_A)
+	{
+		m_BlurRT_A->Shutdown();
+		delete m_BlurRT_A;
+		m_BlurRT_A = 0;
 	}
 
 	if (m_BrightRT)
@@ -572,10 +626,11 @@ bool ApplicationClass::Render()
 	// 블렌드 상태도 마지막에 설정한 그대로 남는다 → 반드시 끄기 (안 끄면 톤맵 패스까지 더해짐)
 	m_Direct3D->DisableAdditiveBlending();
 
-	// ─── 여기에 새 패스 ───
-	// 전체 화면 삼각형은 가림 판단이 필요 없으므로 깊이 버퍼를 끕니다.
+	// 전체 화면 삼각형 패스들(블룸, 톤맵)은 가림 판단이 필요 없으므로 깊이 버퍼를 끕니다.
 	m_Direct3D->TurnZBufferOff();
 
+	// ===== 블룸 1: 밝은 부분 추출 =====
+	// HDR 텍스처(800x600) -> Bright(400x300). 출력과 뷰포트가 400x300으로 바뀐다
 	m_BrightRT->SetRenderTarget(m_Direct3D->GetDeviceContext());
 	result = m_BrightPassShader->Render(
 			m_Direct3D->GetDeviceContext(),
@@ -583,6 +638,34 @@ bool ApplicationClass::Render()
 	if (!result)
 	{
 		return false;
+	}
+
+	// ===== 블룸 2: 가우시안 블러 (핑퐁) =====
+	// 가로: input -> A, 세로: A -> B 를 m_bloomBlurCount번 반복. 반복이 끝나면 input이 최신 결과를 가리킨다
+	ID3D11ShaderResourceView* nullSRV = nullptr;
+	ID3D11ShaderResourceView* input = m_BrightRT->GetShaderResourceView();   // 첫 입력
+
+	for (int i = 0; i < m_bloomBlurCount; i++)
+	{
+		// 가로: input → A
+		// ① 이전 입력을 먼저 뺀다 (A가 아직 t0에 꽂혀 있을 수 있음)
+		m_Direct3D->GetDeviceContext()->PSSetShaderResources(0, 1, &nullSRV);
+		// ② A를 출력으로
+		m_BlurRT_A->SetRenderTarget(m_Direct3D->GetDeviceContext());
+		// ③ input을 t0에 꽂고 전체 화면 삼각형 그리기
+		result = m_BlurShader->Render(m_Direct3D->GetDeviceContext(), XMFLOAT2(m_bloomTexel.x, 0.0f), input);
+		if (!result) return false;
+
+		// 세로: A → B
+		// ① A를 뺀다
+		m_Direct3D->GetDeviceContext()->PSSetShaderResources(0, 1, &nullSRV);
+		// ② B를 출력으로
+		m_BlurRT_B->SetRenderTarget(m_Direct3D->GetDeviceContext());
+		// ③ A를 t0에 꽂고 전체 화면 삼각형 그리기
+		result = m_BlurShader->Render(m_Direct3D->GetDeviceContext(), XMFLOAT2(0.0f, m_bloomTexel.y), m_BlurRT_A->GetShaderResourceView());
+		if (!result) return false;
+		// 다음 루프에서 input은 B가 된다
+		input = m_BlurRT_B->GetShaderResourceView();
 	}
 
 	// ===== 전체 화면 패스: HDR 텍스처 → 백버퍼 =====

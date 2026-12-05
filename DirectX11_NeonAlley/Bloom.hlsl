@@ -10,8 +10,19 @@ cbuffer BrightPassBufferType : register(b0)
     float3 padding;
 }
 
+cbuffer GaussianBlurBufferType : register(b1)
+{
+    float2 texelStep; // 한 칸 이동량: 가로 (1/400, 0), 세로 (0, 1/300)
+    float2 blurPadding; // 16바이트
+}
+
 Texture2D sceneTexture : register(t0);
 SamplerState linearSampler : register(s0);
+
+// 가우시안 가중치 (σ = 2): 가운데, 1칸, 2칸, 3칸, 4칸 옆
+// 0.204 + 2 × (0.180 + 0.124 + 0.066 + 0.028) = 1.000 
+// → 블러해도 전체 밝기가 그대로
+static const float weights[5] = { 0.204, 0.180, 0.124, 0.066, 0.028 };
 
 VSOut FullscreenVS(uint id : SV_VertexID)
 {
@@ -37,4 +48,23 @@ float4 BrightPassPS(VSOut input) : SV_TARGET
     
     // 4. 색 전체에 비율을 곱한다 → 색(R:G:B 비율)은 그대로, 밝기만 "넘친 만큼"으로
     return float4(color * contribution, 1.0);
+}
+
+
+float4 GaussianBlurPS(VSOut input) : SV_TARGET
+{
+    float3 sum = 0;
+  
+    // -4칸부터 +4칸까지 9번 읽는다
+    [unroll]
+    for (int i = -4; i <= 4; i++)
+    {
+        // i칸 옆의 UV. texelStep이 (1/400, 0)이면 가로로, (0, 1/300)이면 세로로 이동한다
+        float2 uv = input.uv + texelStep * i;
+  
+        // 그 칸의 색 × 그 칸의 가중치 (왼쪽 i칸과 오른쪽 i칸은 같은 가중치라 abs)
+        sum += sceneTexture.Sample(linearSampler, uv).rgb * weights[abs(i)];
+    }
+  
+    return float4(sum, 1.0);
 }

@@ -25,6 +25,7 @@
 #include "BrightPassShaderClass.h"
 
 #include <vector>
+#include "BlurShaderClass.h"
 
 
 /////////////
@@ -119,10 +120,15 @@ private:
 	RenderTextureClass* m_SceneRT;
 	ToneMapShaderClass* m_ToneMapShader;
 	NeonShaderClass* m_NeonShader;
+	
 	// Bloom쉐이더
 	BrightPassShaderClass* m_BrightPassShader;
 	RenderTextureClass* m_BrightRT;
+	RenderTextureClass* m_BlurRT_A, * m_BlurRT_B;
+	BlurShaderClass* m_BlurShader;
 	float m_bloomThreshold = 1.0f;
+	int m_bloomBlurCount = 1;
+	XMFLOAT2 m_bloomTexel;   // 블룸 텍스처(절반 크기) 한 칸의 UV 크기 = (1/가로, 1/세로)
 
 	// 텍스트 렌더링용 객체들
 	FontShaderClass* m_FontShader;

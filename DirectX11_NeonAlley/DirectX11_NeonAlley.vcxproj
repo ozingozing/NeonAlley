@@ -145,6 +145,7 @@
     <ClCompile Include="Alphamapshaderclass.cpp" />
     <ClCompile Include="ApplicationClass.cpp" />
     <ClCompile Include="BitmapClass.cpp" />
+    <ClCompile Include="BlurShaderClass.cpp" />
     <ClCompile Include="BrightPassShaderClass.cpp" />
     <ClCompile Include="Cameraclass.cpp" />
     <ClCompile Include="ClipPlaneShaderClass.cpp" />
@@ -189,6 +190,7 @@
     <ClInclude Include="Alphamapshaderclass.h" />
     <ClInclude Include="ApplicationClass.h" />
     <ClInclude Include="BitmapClass.h" />
+    <ClInclude Include="BlurShaderClass.h" />
     <ClInclude Include="BrightPassShaderClass.h" />
     <ClInclude Include="Cameraclass.h" />
     <ClInclude Include="ClipPlaneShaderClass.h" />

@@ -258,21 +258,20 @@ bool BrightPassShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceConte
 		return false;
 	}
 
-	// 톤 맵 상수 버퍼에 대한 포인터를 가져옵니다.
+	// 브라이트 패스 상수 버퍼에 대한 포인터를 가져옵니다.
 	dataPtr = (BrightPassBufferType*)mappedResource.pData;
 
-	// 톤 맵 상수 버퍼에 데이터를 복사합니다.
+	// 브라이트 패스 상수 버퍼에 임계값을 복사합니다.
 	dataPtr->threshold = threshold;
 	dataPtr->padding = XMFLOAT3(0.f, 0.f, 0.f);
 
 	// 버퍼의 매핑을 해제합니다.
 	deviceContext->Unmap(m_brightPassBuffer, 0);
 
-	// 톤 맵 상수 버퍼를 픽셀 셰이더에 설정합니다.
+	// 브라이트 패스 상수 버퍼를 픽셀 셰이더 b0에 설정합니다 (Bloom.hlsl의 register(b0)).
 	deviceContext->PSSetConstantBuffers(0, 1, &m_brightPassBuffer);
 
-	// SetShaderParameters 함수는 이제 픽셀 셰이더에 텍스처를 설정하는 기능을 포함하도록 이전 튜토리얼에서 수정되었습니다.
-	// 픽셀 셰이더에 셰이더 텍스처 리소스를 설정합니다.
+	// 입력 텍스처(장면 HDR 텍스처)를 픽셀 셰이더 t0에 설정합니다.
 	deviceContext->PSSetShaderResources(0, 1, &sceneTexture);
 
 	return true;
