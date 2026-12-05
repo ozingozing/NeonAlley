@@ -22,6 +22,7 @@
 #include "FontShaderClass.h"
 #include "TextClass.h"
 #include "NeonShaderClass.h"
+#include "BrightPassShaderClass.h"
 
 #include <vector>
 
@@ -113,9 +114,15 @@ private:
 	std::vector<NeonObject>  m_neonObjects;    // 네온 목록 (NeonShader로 따로 그림)
 	TimerClass* m_Timer;
 	FpsClass* m_Fps;
+	
+	// HDR 쉐이더
 	RenderTextureClass* m_SceneRT;
 	ToneMapShaderClass* m_ToneMapShader;
 	NeonShaderClass* m_NeonShader;
+	// Bloom쉐이더
+	BrightPassShaderClass* m_BrightPassShader;
+	RenderTextureClass* m_BrightRT;
+	float m_bloomThreshold = 1.0f;
 
 	// 텍스트 렌더링용 객체들
 	FontShaderClass* m_FontShader;

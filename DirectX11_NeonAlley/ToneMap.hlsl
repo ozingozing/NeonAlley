@@ -7,7 +7,7 @@ struct VSOut
     float2 uv : TEXCOORD0;
 };
 
-cbuffer ToneMapBuffer : register(b0)
+cbuffer ToneMapBufferType : register(b0)
 {
     float exposure;
     float toneMapEnabled;

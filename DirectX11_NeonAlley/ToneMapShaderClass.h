@@ -1,4 +1,8 @@
 #pragma once
+
+#ifndef _TONEMAPSHADERCLASS_H_
+#define _TONEMAPSHADERCLASS_H_
+
 #include <d3d11.h>
 #include <d3dcompiler.h>
 #include <directxmath.h>
@@ -44,3 +48,4 @@ private:
 	ID3D11Buffer* m_toneMapBuffer;
 };
 
+#endif

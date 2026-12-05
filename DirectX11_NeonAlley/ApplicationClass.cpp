@@ -12,9 +12,13 @@ ApplicationClass::ApplicationClass()
 	m_Timer = 0;
 
 	m_SceneRT = 0;
+	m_BrightRT = 0;
+	
 	m_ToneMapShader = 0;
 	m_NeonShader = 0;
 	m_FontShader = 0;
+	m_BrightPassShader = 0;
+
 	m_Font = 0;
 	m_Text = 0;
 	m_FpsText = 0;
@@ -203,6 +207,15 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		MessageBox(hwnd, L"Could not initialize the render to texture object.", L"Error", MB_OK);
 		return false;
 	}
+	
+	m_BrightRT = new RenderTextureClass;
+	result = m_BrightRT->Initialize(m_Direct3D->GetDevice(), screenWidth / 2, screenHeight / 2, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the render to texture object.", L"Error", MB_OK);
+		return false;
+	}
+
 
 	// Create and initialize the tone map shader object.
 	m_ToneMapShader = new ToneMapShaderClass;
@@ -221,6 +234,13 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+	m_BrightPassShader = new BrightPassShaderClass;
+	result = m_BrightPassShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the bright shader object.", L"Error", MB_OK);
+		return false;
+	}
 
 	// Create and initialize the timer object.
 	m_Timer = new TimerClass;
@@ -246,6 +266,13 @@ void ApplicationClass::Shutdown()
 	{
 		delete m_Timer;
 		m_Timer = 0;
+	}
+
+	if (m_BrightPassShader)
+	{
+		m_BrightPassShader->Shutdown();
+		delete m_BrightPassShader;
+		m_BrightPassShader = 0;
 	}
 
 	if (m_NeonShader)
@@ -274,6 +301,13 @@ void ApplicationClass::Shutdown()
 		m_neonTubeTexture->Shutdown();
 		delete m_neonTubeTexture;
 		m_neonTubeTexture = 0;
+	}
+
+	if (m_BrightRT)
+	{
+		m_BrightRT->Shutdown();
+		delete m_BrightRT;
+		m_BrightRT = 0;
 	}
 
 	if (m_SceneRT)
@@ -538,13 +572,23 @@ bool ApplicationClass::Render()
 	// 블렌드 상태도 마지막에 설정한 그대로 남는다 → 반드시 끄기 (안 끄면 톤맵 패스까지 더해짐)
 	m_Direct3D->DisableAdditiveBlending();
 
+	// ─── 여기에 새 패스 ───
+	// 전체 화면 삼각형은 가림 판단이 필요 없으므로 깊이 버퍼를 끕니다.
+	m_Direct3D->TurnZBufferOff();
+
+	m_BrightRT->SetRenderTarget(m_Direct3D->GetDeviceContext());
+	result = m_BrightPassShader->Render(
+			m_Direct3D->GetDeviceContext(),
+			m_bloomThreshold, m_SceneRT->GetShaderResourceView());
+	if (!result)
+	{
+		return false;
+	}
+
 	// ===== 전체 화면 패스: HDR 텍스처 → 백버퍼 =====
 	// 그릴 곳을 다시 백버퍼로 되돌리고 뷰포트도 화면 크기로 되돌립니다.
 	m_Direct3D->SetBackBufferRenderTarget();
 	m_Direct3D->ResetViewport();
-
-	// 전체 화면 삼각형은 가림 판단이 필요 없으므로 깊이 버퍼를 끕니다.
-	m_Direct3D->TurnZBufferOff();
 
 	// Tone map the rendered scene.
 	result = m_ToneMapShader->Render(
