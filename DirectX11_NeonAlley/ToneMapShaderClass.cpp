@@ -5,6 +5,7 @@ ToneMapShaderClass::ToneMapShaderClass()
 	m_vertexShader = 0;
 	m_pixelShader = 0;
 	m_sampleState = 0;
+	m_linearSampleState = 0;
 	m_toneMapBuffer = 0;
 }
 
@@ -53,12 +54,19 @@ void ToneMapShaderClass::Shutdown()
 	return;
 }
 
-bool ToneMapShaderClass::Render(ID3D11DeviceContext* deviceContext, float exposure, bool exposureEnable, bool gammaEnable, ID3D11ShaderResourceView* sceneTexture)
+bool ToneMapShaderClass::Render(
+	ID3D11DeviceContext* deviceContext,
+	float exposure, bool exposureEnable, bool gammaEnable,
+	ID3D11ShaderResourceView* sceneTexture,
+	ID3D11ShaderResourceView* bloomTexture, float bloomStrength)
 {
 	bool result;
 
 	// 렌더링에 사용할 셰이더 매개변수를 설정합니다.
-	result = SetShaderParameters(deviceContext, exposure, exposureEnable, gammaEnable, sceneTexture);
+	result = SetShaderParameters(
+		deviceContext,
+		exposure, exposureEnable, gammaEnable,
+		sceneTexture, bloomTexture, bloomStrength);
 	if (!result)
 	{
 		return false;
@@ -78,6 +86,7 @@ bool ToneMapShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	ID3D10Blob* pixelShaderBuffer;
 	// 이 함수에서 설정될 텍스처 샘플러의 설명을 담을 새로운 변수입니다.
 	D3D11_SAMPLER_DESC samplerDesc;
+	D3D11_SAMPLER_DESC linearSamplerDesc;
 	D3D11_BUFFER_DESC toneMapBufferDesc;
 
 	errorMessage = 0;
@@ -164,6 +173,28 @@ bool ToneMapShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 		return false;
 	}
 
+	linearSamplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+	linearSamplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+	linearSamplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+	linearSamplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+	linearSamplerDesc.MipLODBias = 0.0f;
+	linearSamplerDesc.MaxAnisotropy = 1;
+	linearSamplerDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
+	linearSamplerDesc.BorderColor[0] = 0;
+	linearSamplerDesc.BorderColor[1] = 0;
+	linearSamplerDesc.BorderColor[2] = 0;
+	linearSamplerDesc.BorderColor[3] = 0;
+	linearSamplerDesc.MinLOD = 0;
+	linearSamplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
+
+	// 선형 텍스처 샘플러 상태를 생성합니다.
+	result = device->CreateSamplerState(&linearSamplerDesc, &m_linearSampleState);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+
 	toneMapBufferDesc.Usage = D3D11_USAGE_DYNAMIC;
 	toneMapBufferDesc.ByteWidth = sizeof(ToneMapBufferType);
 	toneMapBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
@@ -187,6 +218,12 @@ void ToneMapShaderClass::ShutdownShader()
 	{
 		m_toneMapBuffer->Release();
 		m_toneMapBuffer = 0;
+	}
+
+	if(m_linearSampleState)
+	{
+		m_linearSampleState->Release();
+		m_linearSampleState = 0;
 	}
 
 	if (m_sampleState)
@@ -247,7 +284,11 @@ void ToneMapShaderClass::OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND
 	return;
 }
 
-bool ToneMapShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext, float exposure, bool exposureEnable, bool gammaEnable, ID3D11ShaderResourceView* texture)
+bool ToneMapShaderClass::SetShaderParameters(
+	ID3D11DeviceContext* deviceContext,
+	float exposure, bool exposureEnable, bool gammaEnable,
+	ID3D11ShaderResourceView* sceneTexture,
+	ID3D11ShaderResourceView* bloomTexture, float bloomStrength)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -266,6 +307,7 @@ bool ToneMapShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 	dataPtr->exposure = exposure;
 	dataPtr->toneMapEnable = exposureEnable ? 1.0f : 0.0f;
 	dataPtr->gammaEnable = gammaEnable ? 1.0f : 0.0f;
+	dataPtr->bloomStrength = bloomStrength;
 
 	// 버퍼의 매핑을 해제합니다.
 	deviceContext->Unmap(m_toneMapBuffer, 0);
@@ -273,9 +315,9 @@ bool ToneMapShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 	// 톤 맵 상수 버퍼를 픽셀 셰이더에 설정합니다.
 	deviceContext->PSSetConstantBuffers(0, 1, &m_toneMapBuffer);
 
-	// SetShaderParameters 함수는 이제 픽셀 셰이더에 텍스처를 설정하는 기능을 포함하도록 이전 튜토리얼에서 수정되었습니다.
-	// 픽셀 셰이더에 셰이더 텍스처 리소스를 설정합니다.
-	deviceContext->PSSetShaderResources(0, 1, &texture);
+	// (t0)과 블룸(t1)을 픽셀 셰이더에 설정합니다.
+	ID3D11ShaderResourceView* srvs[2] = { sceneTexture, bloomTexture };
+	deviceContext->PSSetShaderResources(0, 2, srvs);
 	return true;
 }
 
@@ -290,14 +332,15 @@ void ToneMapShaderClass::RenderShader(ID3D11DeviceContext* deviceContext)
 	// 셰이더와 샘플러를 설정합니다.
 	deviceContext->VSSetShader(m_vertexShader, NULL, 0);
 	deviceContext->PSSetShader(m_pixelShader, NULL, 0);
-	deviceContext->PSSetSamplers(0, 1, &m_sampleState);
+	ID3D11SamplerState* samplers[2] = { m_sampleState, m_linearSampleState };
+	deviceContext->PSSetSamplers(0, 2, samplers);
 
 	// 삼각형을 렌더링합니다.
 	deviceContext->Draw(3, 0);
 
-	// 다음 프레임에 m_SceneRT를 렌더 타깃으로 다시 쓸 수 있도록 SRV 슬롯을 비웁니다.
-	ID3D11ShaderResourceView* nullSRV = nullptr;
-	deviceContext->PSSetShaderResources(0, 1, &nullSRV);
+	// 다음 프레임에 m_SceneRT(t0)와 블러 텍스처(t1)를 렌더 타깃으로 다시 쓸 수 있도록 두 칸 다 비웁니다.
+	ID3D11ShaderResourceView* nullSRVs[2] = { nullptr, nullptr };
+	deviceContext->PSSetShaderResources(0, 2, nullSRVs);
 
 	return;
 }

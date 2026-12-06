@@ -115,20 +115,23 @@ private:
 	std::vector<NeonObject>  m_neonObjects;    // 네온 목록 (NeonShader로 따로 그림)
 	TimerClass* m_Timer;
 	FpsClass* m_Fps;
-	
+
 	// HDR 쉐이더
 	RenderTextureClass* m_SceneRT;
 	ToneMapShaderClass* m_ToneMapShader;
 	NeonShaderClass* m_NeonShader;
-	
+
 	// Bloom쉐이더
 	BrightPassShaderClass* m_BrightPassShader;
 	RenderTextureClass* m_BrightRT;
 	RenderTextureClass* m_BlurRT_A, * m_BlurRT_B;
 	BlurShaderClass* m_BlurShader;
-	float m_bloomThreshold = 1.0f;
-	int m_bloomBlurCount = 1;
+	float m_bloomThreshold = 1.5f;
+	int m_bloomBlurCount = 3;
 	XMFLOAT2 m_bloomTexel;   // 블룸 텍스처(절반 크기) 한 칸의 UV 크기 = (1/가로, 1/세로)
+	bool m_bloomEnabled = true;
+	bool m_prevBloomKey = false;
+	float m_bloomStrength = 3.0f;
 
 	// 텍스트 렌더링용 객체들
 	FontShaderClass* m_FontShader;
@@ -151,5 +154,11 @@ private:
 	char  m_fpsText[32];       // "FPS: 1234 (0.81ms)" 문자열을 담을 칸 (TextClass 최대 길이 32와 맞춤)
 	int   m_lastFps;           // 지난번에 표시한 FPS. 바뀔 때만 글자를 다시 만들기 위해
 	TextClass* m_FpsText;      // FPS 텍스트 객체
+
+	// 블룸 상태 글자 (FPS 아래 줄)
+	char       m_bloomText[32];       // "Bloom ON  S 3.00  T 1.50  B 3"
+	TextClass* m_BloomText;
+	bool       m_bloomTextDirty = true; // 값이 바뀌었을 때만 글자를 다시 만든다 (처음엔 꼭 한 번)
+	bool       m_prevBlurKey = false;   // 5번 키 "누른 순간" 판단용
 };
 #endif

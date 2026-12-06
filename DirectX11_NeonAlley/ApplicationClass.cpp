@@ -16,7 +16,7 @@ ApplicationClass::ApplicationClass()
 	m_BlurRT_A = 0;
 	m_BlurRT_B = 0;
 	m_BlurShader = 0;
-	
+
 	m_ToneMapShader = 0;
 	m_NeonShader = 0;
 	m_FontShader = 0;
@@ -25,6 +25,7 @@ ApplicationClass::ApplicationClass()
 	m_Font = 0;
 	m_Text = 0;
 	m_FpsText = 0;
+	m_BloomText = 0;
 	m_neonTubeTexture = 0;
 	m_neonSignTexture = 0;
 
@@ -123,6 +124,17 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+	// Create and initialize the bloom text object.
+	sprintf_s(m_bloomText, "Bloom ON  S %.2f  T %.2f  B %d", m_bloomStrength, m_bloomThreshold, m_bloomBlurCount);
+	m_BloomText = new TextClass;
+	result = m_BloomText->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(),
+		screenWidth, screenHeight, 32, m_Font, m_bloomText, 10, 70, 0.4f, 1.0f, 1.0f);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the bloom text object.", L"Error", MB_OK);
+		return false;
+	}
+
 	// Create and initialize the texture shader object.
 	m_TextureShader = new TextureShaderClass;
 
@@ -210,7 +222,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		MessageBox(hwnd, L"Could not initialize the scene HDR render texture (800x600).", L"Error", MB_OK);
 		return false;
 	}
-	
+
 	// ===== 블룸용 텍스처: 전부 절반 크기 HDR (400x300) =====
 	// Bright: 밝은 부분만 추출한 결과
 	m_BrightRT = new RenderTextureClass;
@@ -336,21 +348,21 @@ void ApplicationClass::Shutdown()
 		m_neonTubeTexture = 0;
 	}
 
-	if(m_BlurShader)
+	if (m_BlurShader)
 	{
 		m_BlurShader->Shutdown();
 		delete m_BlurShader;
 		m_BlurShader = 0;
 	}
 
-	if(m_BlurRT_B)
+	if (m_BlurRT_B)
 	{
 		m_BlurRT_B->Shutdown();
 		delete m_BlurRT_B;
 		m_BlurRT_B = 0;
 	}
 
-	if(m_BlurRT_A)
+	if (m_BlurRT_A)
 	{
 		m_BlurRT_A->Shutdown();
 		delete m_BlurRT_A;
@@ -377,6 +389,13 @@ void ApplicationClass::Shutdown()
 		m_Cube->Shutdown();
 		delete m_Cube;
 		m_Cube = 0;
+	}
+
+	if (m_BloomText)
+	{
+		m_BloomText->Shutdown();
+		delete m_BloomText;
+		m_BloomText = 0;
 	}
 
 	// Release the texture shader object.
@@ -468,6 +487,18 @@ bool ApplicationClass::Frame(InputClass* Input)
 		}
 		m_lastFps = fps;
 	}
+	if (m_bloomTextDirty)
+	{
+		sprintf_s(m_bloomText, "Bloom %s S %.2f T %.2f B %d",
+			m_bloomEnabled ? "ON " : "OFF", m_bloomStrength, m_bloomThreshold, m_bloomBlurCount);
+		result = m_BloomText->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_bloomText,
+			10, 70, 0.4f, 1.0f, 1.0f);
+		if (!result)
+		{
+			return false;
+		}
+		m_bloomTextDirty = false;
+	}
 
 	if (m_exposure != m_lastExposure)
 	{
@@ -548,6 +579,36 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 		m_gammaEnabled = !m_gammaEnabled;
 	}
 	m_prevGammaKey = gammaKey;
+
+	bool bloomKey = Input->IsKeyDown(DIK_B);
+	if (bloomKey && !m_prevBloomKey)
+	{
+		m_bloomEnabled = !m_bloomEnabled;
+		m_bloomTextDirty = true;
+	}
+	m_prevBloomKey = bloomKey;
+
+	// ===== 블룸 튜닝 키 =====
+	// 1/2: 세기, 3/4: 임계값 (누르고 있는 동안 계속 바뀜. 약 120FPS라 1초에 세기 1.2, 임계값 0.6)
+	if (Input->IsKeyDown(DIK_1)) { m_bloomStrength -= 0.01f;  m_bloomTextDirty = true; }
+	if (Input->IsKeyDown(DIK_2)) { m_bloomStrength += 0.01f;  m_bloomTextDirty = true; }
+	if (Input->IsKeyDown(DIK_3)) { m_bloomThreshold -= 0.005f; m_bloomTextDirty = true; }
+	if (Input->IsKeyDown(DIK_4)) { m_bloomThreshold += 0.005f; m_bloomTextDirty = true; }
+
+	// 범위 묶기: 음수 세기는 화면을 어둡게, 음수 임계값은 장면 전체를 번지게 만든다
+	if (m_bloomStrength < 0.0f) m_bloomStrength = 0.0f;
+	if (m_bloomStrength > 5.0f) m_bloomStrength = 5.0f;
+	if (m_bloomThreshold < 0.0f) m_bloomThreshold = 0.0f;
+	if (m_bloomThreshold > 5.0f) m_bloomThreshold = 5.0f;
+
+	// 5: 블러 횟수 0 → 1 → 2 → 3 → 4 → 0 (한 번 누를 때 한 칸. 누르고 있어도 한 칸만)
+	bool blurKey = Input->IsKeyDown(DIK_5);
+	if (blurKey && !m_prevBlurKey)
+	{
+		m_bloomBlurCount = (m_bloomBlurCount + 1) % 5;
+		m_bloomTextDirty = true;
+	}
+	m_prevBlurKey = blurKey;
 
 	// 5. 카메라에 적용
 	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
@@ -633,8 +694,8 @@ bool ApplicationClass::Render()
 	// HDR 텍스처(800x600) -> Bright(400x300). 출력과 뷰포트가 400x300으로 바뀐다
 	m_BrightRT->SetRenderTarget(m_Direct3D->GetDeviceContext());
 	result = m_BrightPassShader->Render(
-			m_Direct3D->GetDeviceContext(),
-			m_bloomThreshold, m_SceneRT->GetShaderResourceView());
+		m_Direct3D->GetDeviceContext(),
+		m_bloomThreshold, m_SceneRT->GetShaderResourceView());
 	if (!result)
 	{
 		return false;
@@ -643,29 +704,47 @@ bool ApplicationClass::Render()
 	// ===== 블룸 2: 가우시안 블러 (핑퐁) =====
 	// 가로: input -> A, 세로: A -> B 를 m_bloomBlurCount번 반복. 반복이 끝나면 input이 최신 결과를 가리킨다
 	ID3D11ShaderResourceView* nullSRV = nullptr;
-	ID3D11ShaderResourceView* input = m_BrightRT->GetShaderResourceView();   // 첫 입력
+	ID3D11ShaderResourceView* input = nullptr;   // 첫 입력
 
-	for (int i = 0; i < m_bloomBlurCount; i++)
+	if (m_bloomEnabled)   // 끄면 Bright + 블러 패스를 통째로 건너뛴다 → 끔/켬의 FPS 차이 = 블룸의 진짜 비용
 	{
-		// 가로: input → A
-		// ① 이전 입력을 먼저 뺀다 (A가 아직 t0에 꽂혀 있을 수 있음)
-		m_Direct3D->GetDeviceContext()->PSSetShaderResources(0, 1, &nullSRV);
-		// ② A를 출력으로
-		m_BlurRT_A->SetRenderTarget(m_Direct3D->GetDeviceContext());
-		// ③ input을 t0에 꽂고 전체 화면 삼각형 그리기
-		result = m_BlurShader->Render(m_Direct3D->GetDeviceContext(), XMFLOAT2(m_bloomTexel.x, 0.0f), input);
-		if (!result) return false;
+		// ===== 블룸 1: 밝은 부분 추출 =====
+			// HDR 텍스처(800x600) -> Bright(400x300). 출력과 뷰포트가 400x300으로 바뀐다
+		m_BrightRT->SetRenderTarget(m_Direct3D->GetDeviceContext());
+		result = m_BrightPassShader->Render(
+			m_Direct3D->GetDeviceContext(),
+			m_bloomThreshold, m_SceneRT->GetShaderResourceView());
+		if (!result)
+		{
+			return false;
+		}
 
-		// 세로: A → B
-		// ① A를 뺀다
-		m_Direct3D->GetDeviceContext()->PSSetShaderResources(0, 1, &nullSRV);
-		// ② B를 출력으로
-		m_BlurRT_B->SetRenderTarget(m_Direct3D->GetDeviceContext());
-		// ③ A를 t0에 꽂고 전체 화면 삼각형 그리기
-		result = m_BlurShader->Render(m_Direct3D->GetDeviceContext(), XMFLOAT2(0.0f, m_bloomTexel.y), m_BlurRT_A->GetShaderResourceView());
-		if (!result) return false;
-		// 다음 루프에서 input은 B가 된다
-		input = m_BlurRT_B->GetShaderResourceView();
+		// ===== 블룸 2: 가우시안 블러 (핑퐁) =====
+		nullSRV = nullptr;
+		input = m_BrightRT->GetShaderResourceView();   // 첫 입력 (블러 0회면 이게 그대로 블룸 결과)
+
+		for (int i = 0; i < m_bloomBlurCount; i++)
+		{
+			// 가로: input → A
+			// ① 이전 입력을 먼저 뺀다 (A가 아직 t0에 꽂혀 있을 수 있음)
+			m_Direct3D->GetDeviceContext()->PSSetShaderResources(0, 1, &nullSRV);
+			// ② A를 출력으로
+			m_BlurRT_A->SetRenderTarget(m_Direct3D->GetDeviceContext());
+			// ③ input을 t0에 꽂고 전체 화면 삼각형 그리기
+			result = m_BlurShader->Render(m_Direct3D->GetDeviceContext(), XMFLOAT2(m_bloomTexel.x, 0.0f), input);
+			if (!result) return false;
+
+			// 세로: A → B
+			// ① A를 뺀다
+			m_Direct3D->GetDeviceContext()->PSSetShaderResources(0, 1, &nullSRV);
+			// ② B를 출력으로
+			m_BlurRT_B->SetRenderTarget(m_Direct3D->GetDeviceContext());
+			// ③ A를 t0에 꽂고 전체 화면 삼각형 그리기
+			result = m_BlurShader->Render(m_Direct3D->GetDeviceContext(), XMFLOAT2(0.0f, m_bloomTexel.y), m_BlurRT_A->GetShaderResourceView());
+			if (!result) return false;
+			// 다음 루프에서 input은 B가 된다
+			input = m_BlurRT_B->GetShaderResourceView();
+		}
 	}
 
 	// ===== 전체 화면 패스: HDR 텍스처 → 백버퍼 =====
@@ -679,7 +758,9 @@ bool ApplicationClass::Render()
 		m_exposure,
 		m_toneMapEnabled,
 		m_gammaEnabled,
-		m_SceneRT->GetShaderResourceView());
+		m_SceneRT->GetShaderResourceView(), // t0: 장면 (800×600)
+		input, // t1: 블룸 결과 (400×300)
+		m_bloomEnabled ? m_bloomStrength : 0.0f); // t2: 블룸 강도. 블룸 끄면 0으로
 	if (!result)
 	{
 		return false;
@@ -698,11 +779,21 @@ bool ApplicationClass::Render()
 	{
 		return false;
 	}
+
 	// FPS 글자: Exposure와 똑같이 그리고, 글자 객체만 m_FpsText로 바꾼다
 	m_FpsText->Render(m_Direct3D->GetDeviceContext());   // 이 글자의 정점/인덱스 버퍼를 파이프라인에 꽂고
 	result = m_FontShader->Render(m_Direct3D->GetDeviceContext(), m_FpsText->GetIndexCount(),
 		worldMatrix, m_baseViewMatrix, orthoMatrix,
 		m_Font->GetTexture(), m_FpsText->GetPixelColor());   // 폰트 텍스처는 같이 쓰고, 색은 이 글자의 색
+	if (!result)
+	{
+		return false;
+	}
+	// 블룸 상태 글자
+	m_BloomText->Render(m_Direct3D->GetDeviceContext());
+	result = m_FontShader->Render(m_Direct3D->GetDeviceContext(), m_BloomText->GetIndexCount(),
+		worldMatrix, m_baseViewMatrix, orthoMatrix,
+		m_Font->GetTexture(), m_BloomText->GetPixelColor());
 	if (!result)
 	{
 		return false;
