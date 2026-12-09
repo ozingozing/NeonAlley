@@ -68,3 +68,51 @@ float4 GaussianBlurPS(VSOut input) : SV_TARGET
   
     return float4(sum, 1.0);
 }
+
+// ===== 다운샘플: 입력을 절반 크기로 줄이면서 4x4 평균 =====
+// texelStep(b1) = "입력" 텍스처 한 칸의 UV 크기 (1/입력가로, 1/입력세로)
+float4 DownsamplePS(VSOut input) : SV_TARGET
+{
+    float2 d = texelStep;
+
+    // 출력 픽셀 중심(input.uv)은 입력 2x2 칸의 꼭짓점.
+    // 거기서 입력 1칸씩 대각선으로 가도 여전히 꼭짓점 → 탭 하나가 2x2 평균
+    float3 a = sceneTexture.Sample(linearSampler, input.uv + float2(-d.x, -d.y)).rgb; // 왼쪽 위 2x2
+    float3 b = sceneTexture.Sample(linearSampler, input.uv + float2(d.x, -d.y)).rgb; // 오른쪽 위 2x2
+    float3 c = sceneTexture.Sample(linearSampler, input.uv + float2(-d.x, d.y)).rgb; // 왼쪽 아래 2x2
+    float3 e = sceneTexture.Sample(linearSampler, input.uv + float2(d.x, d.y)).rgb; // 오른쪽 아래 2x2
+
+    // 2x2 평균 4개를 다시 평균 → 4x4 = 16칸 평균 (읽기는 4번)
+    float3 color = (a + b + c + e) * 0.25;
+    
+    return float4(color, 1.0);
+}
+
+// ===== 업샘플: 작은 레벨을 한 단계 큰 레벨 크기로 키우면서 3x3 텐트로 부드럽게 =====
+// texelStep(b1) = "입력"(작은 레벨) 한 칸의 UV 크기
+// 출력 = 키운 값만. "기존 값에 더하기"는 C++에서 켠 Additive 블렌드(ONE+ONE)가 OM 단계에서 한다
+float4 UpsamplePS(VSOut input) : SV_TARGET
+{
+    float2 d = texelStep;
+    float2 uv = input.uv;
+
+    // 가중치 4: 가운데
+    float3 color = sceneTexture.Sample(linearSampler, uv).rgb * 4.0;
+
+    // 가중치 2: 상하좌우 (십자)
+    color += sceneTexture.Sample(linearSampler, uv + float2(-d.x, 0.0)).rgb * 2.0;
+    color += sceneTexture.Sample(linearSampler, uv + float2(d.x, 0.0)).rgb * 2.0;
+    color += sceneTexture.Sample(linearSampler, uv + float2(0.0, -d.y)).rgb * 2.0;
+    color += sceneTexture.Sample(linearSampler, uv + float2(0.0, d.y)).rgb * 2.0;
+
+    // 가중치 1: 대각선 네 귀퉁이
+    color += sceneTexture.Sample(linearSampler, uv + float2(-d.x, -d.y)).rgb;
+    color += sceneTexture.Sample(linearSampler, uv + float2(d.x, -d.y)).rgb;
+    color += sceneTexture.Sample(linearSampler, uv + float2(-d.x, d.y)).rgb;
+    color += sceneTexture.Sample(linearSampler, uv + float2(d.x, d.y)).rgb;
+
+    // 가중치 합 = 4 + 2×4 + 1×4 = 16 → 나눠서 밝기 보존
+    color /= 16.0;
+
+    return float4(color, 1.0);
+}

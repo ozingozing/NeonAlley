@@ -26,6 +26,8 @@
 
 #include <vector>
 #include "BlurShaderClass.h"
+#include "DownsampleShaderClass.h"
+#include "UpsampleShaderClass.h"
 
 
 /////////////
@@ -132,6 +134,16 @@ private:
 	bool m_bloomEnabled = true;
 	bool m_prevBloomKey = false;
 	float m_bloomStrength = 3.0f;
+	// Bloom쉐이더 - DownChain
+	bool  m_bloomUseChain = true;        // true: 다운/업 체인, false: 가우시안 핑퐁
+	float m_bloomStrengthChain = 1.0f;   // 체인 방식의 세기 (레벨 4개를 더해 총 밝기가 약 4배라 블러보다 작게)
+	bool  m_prevChainKey = false;        // 6번 키 "누른 순간" 판단용
+	static const int kBloomMipCount = 4;   // 블룸 다운체인 단계 수
+	RenderTextureClass* m_bloomMips[kBloomMipCount];   // 다운체인용 렌더타겟
+	XMFLOAT2 m_bloomMipTexel[kBloomMipCount];          // 레벨마다 한 칸의 UV 크기 (1/w, 1/h)
+	DownsampleShaderClass* m_bloomDownShader;   // 다운샘플링용 셰이더
+	UpsampleShaderClass* m_bloomUpShader;   // 업샘플링용 셰이더
+
 
 	// 텍스트 렌더링용 객체들
 	FontShaderClass* m_FontShader;

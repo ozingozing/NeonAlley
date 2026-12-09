@@ -16,6 +16,10 @@ ApplicationClass::ApplicationClass()
 	m_BlurRT_A = 0;
 	m_BlurRT_B = 0;
 	m_BlurShader = 0;
+	for (int i = 0; i < kBloomMipCount; i++)
+		m_bloomMips[i] = nullptr;
+	m_bloomDownShader = 0;
+	m_bloomUpShader = 0;
 
 	m_ToneMapShader = 0;
 	m_NeonShader = 0;
@@ -125,7 +129,15 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	}
 
 	// Create and initialize the bloom text object.
-	sprintf_s(m_bloomText, "Bloom ON  S %.2f  T %.2f  B %d", m_bloomStrength, m_bloomThreshold, m_bloomBlurCount);
+	// 모드 이름: 체인이면 "Chain", 블러면 "Blur3"처럼 횟수까지
+	char modeName[8];
+	if (m_bloomUseChain) sprintf_s(modeName, "Chain");
+	else                 sprintf_s(modeName, "Blur%d", m_bloomBlurCount);
+
+	sprintf_s(m_bloomText, "Bloom %s %s S %.2f T %.2f",
+		m_bloomEnabled ? "ON " : "OFF", modeName,
+		m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength, m_bloomThreshold);
+	
 	m_BloomText = new TextClass;
 	result = m_BloomText->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(),
 		screenWidth, screenHeight, 32, m_Font, m_bloomText, 10, 70, 0.4f, 1.0f, 1.0f);
@@ -230,6 +242,43 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the bright render texture (400x300).", L"Error", MB_OK);
+		return false;
+	}
+
+	// 다운체인: mip1 200x150 → mip2 100x75 → mip3 50x37 (mip0은 m_BrightRT)
+	for (int i = 0; i < kBloomMipCount; i++)
+	{
+		int mipW = (screenWidth / 2) >> (i + 1);   // 정수로 먼저 확정 (300>>3 = 37)
+		int mipH = (screenHeight / 2) >> (i + 1);
+
+		m_bloomMips[i] = new RenderTextureClass;
+		result = m_bloomMips[i]->Initialize(m_Direct3D->GetDevice(), mipW, mipH, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
+		if (!result)
+		{
+			wchar_t msg[128];
+			swprintf_s(msg, L"Could not initialize bloom mip %d render texture (%dx%d).", i + 1, mipW, mipH);
+			MessageBox(hwnd, msg, L"Error", MB_OK);
+			return false;
+		}
+
+		// 실제 정수 크기로 나눠야 함 (37.5가 아니라 37)
+		m_bloomMipTexel[i] = XMFLOAT2(1.0f / mipW, 1.0f / mipH);
+	}
+
+	// 다운샘플링 셰이더 (Bloom.hlsl의 DownsamplePS)
+	m_bloomDownShader = new DownsampleShaderClass;
+	result = m_bloomDownShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the downsample shader object.", L"Error", MB_OK);
+		return false;
+	}
+	// 업샘플링 셰이더 (Bloom.hlsl의 UpsamplePS)
+	m_bloomUpShader = new UpsampleShaderClass;
+	result = m_bloomUpShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the upsample shader object.", L"Error", MB_OK);
 		return false;
 	}
 
@@ -369,6 +418,30 @@ void ApplicationClass::Shutdown()
 		m_BlurRT_A = 0;
 	}
 
+	if(m_bloomUpShader)
+	{
+		m_bloomUpShader->Shutdown();
+		delete m_bloomUpShader;
+		m_bloomUpShader = 0;
+	}
+
+	if (m_bloomDownShader)
+	{
+		m_bloomDownShader->Shutdown();
+		delete m_bloomDownShader;
+		m_bloomDownShader = 0;
+	}
+
+	for (int i = 0; i < kBloomMipCount; i++)
+	{
+		if (m_bloomMips[i])
+		{
+			m_bloomMips[i]->Shutdown();
+			delete m_bloomMips[i];
+			m_bloomMips[i] = 0;
+		}
+	}
+
 	if (m_BrightRT)
 	{
 		m_BrightRT->Shutdown();
@@ -489,8 +562,15 @@ bool ApplicationClass::Frame(InputClass* Input)
 	}
 	if (m_bloomTextDirty)
 	{
-		sprintf_s(m_bloomText, "Bloom %s S %.2f T %.2f B %d",
-			m_bloomEnabled ? "ON " : "OFF", m_bloomStrength, m_bloomThreshold, m_bloomBlurCount);
+		// 모드 이름: 체인이면 "Chain", 블러면 "Blur3"처럼 횟수까지
+		char modeName[8];
+		if (m_bloomUseChain) sprintf_s(modeName, "Chain");
+		else                 sprintf_s(modeName, "Blur%d", m_bloomBlurCount);
+
+		sprintf_s(m_bloomText, "Bloom %s %s S %.2f T %.2f",
+			m_bloomEnabled ? "ON " : "OFF", modeName,
+			m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength, m_bloomThreshold);
+		
 		result = m_BloomText->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_bloomText,
 			10, 70, 0.4f, 1.0f, 1.0f);
 		if (!result)
@@ -589,15 +669,16 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	m_prevBloomKey = bloomKey;
 
 	// ===== 블룸 튜닝 키 =====
-	// 1/2: 세기, 3/4: 임계값 (누르고 있는 동안 계속 바뀜. 약 120FPS라 1초에 세기 1.2, 임계값 0.6)
-	if (Input->IsKeyDown(DIK_1)) { m_bloomStrength -= 0.01f;  m_bloomTextDirty = true; }
-	if (Input->IsKeyDown(DIK_2)) { m_bloomStrength += 0.01f;  m_bloomTextDirty = true; }
+	// 1/2: 세기(지금 모드의 것), 3/4: 임계값 (누르고 있는 동안 계속 바뀜)
+	float& strength = m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength;   // 지금 모드의 세기를 가리키는 별명
+	if (Input->IsKeyDown(DIK_1)) { strength -= 0.01f;  m_bloomTextDirty = true; }
+	if (Input->IsKeyDown(DIK_2)) { strength += 0.01f;  m_bloomTextDirty = true; }
 	if (Input->IsKeyDown(DIK_3)) { m_bloomThreshold -= 0.005f; m_bloomTextDirty = true; }
 	if (Input->IsKeyDown(DIK_4)) { m_bloomThreshold += 0.005f; m_bloomTextDirty = true; }
 
 	// 범위 묶기: 음수 세기는 화면을 어둡게, 음수 임계값은 장면 전체를 번지게 만든다
-	if (m_bloomStrength < 0.0f) m_bloomStrength = 0.0f;
-	if (m_bloomStrength > 5.0f) m_bloomStrength = 5.0f;
+	if (strength < 0.0f) strength = 0.0f;
+	if (strength > 5.0f) strength = 5.0f;
 	if (m_bloomThreshold < 0.0f) m_bloomThreshold = 0.0f;
 	if (m_bloomThreshold > 5.0f) m_bloomThreshold = 5.0f;
 
@@ -609,6 +690,15 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 		m_bloomTextDirty = true;
 	}
 	m_prevBlurKey = blurKey;
+
+	// 6: 블룸 방식 전환 (체인 ↔ 가우시안 핑퐁). 누른 순간 한 번만
+	bool chainKey = Input->IsKeyDown(DIK_6);
+	if (chainKey && !m_prevChainKey)
+	{
+		m_bloomUseChain = !m_bloomUseChain;
+		m_bloomTextDirty = true;   // 글자에 모드와 그 모드의 세기를 다시 표시
+	}
+	m_prevChainKey = chainKey;
 
 	// 5. 카메라에 적용
 	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
@@ -690,60 +780,86 @@ bool ApplicationClass::Render()
 	// 전체 화면 삼각형 패스들(블룸, 톤맵)은 가림 판단이 필요 없으므로 깊이 버퍼를 끕니다.
 	m_Direct3D->TurnZBufferOff();
 
-	// ===== 블룸 1: 밝은 부분 추출 =====
-	// HDR 텍스처(800x600) -> Bright(400x300). 출력과 뷰포트가 400x300으로 바뀐다
-	m_BrightRT->SetRenderTarget(m_Direct3D->GetDeviceContext());
-	result = m_BrightPassShader->Render(
-		m_Direct3D->GetDeviceContext(),
-		m_bloomThreshold, m_SceneRT->GetShaderResourceView());
-	if (!result)
-	{
-		return false;
-	}
-
-	// ===== 블룸 2: 가우시안 블러 (핑퐁) =====
-	// 가로: input -> A, 세로: A -> B 를 m_bloomBlurCount번 반복. 반복이 끝나면 input이 최신 결과를 가리킨다
+	// ===== 블룸 (켰을 때만): 밝은 부분 추출 → 다운샘플 → 블러 =====
+	// input = 톤맵 t1에 넘길 최종 블룸 결과. 블룸을 끄면 nullptr 그대로
 	ID3D11ShaderResourceView* nullSRV = nullptr;
 	ID3D11ShaderResourceView* input = nullptr;   // 첫 입력
 
 	if (m_bloomEnabled)   // 끄면 Bright + 블러 패스를 통째로 건너뛴다 → 끔/켬의 FPS 차이 = 블룸의 진짜 비용
 	{
-		// ===== 블룸 1: 밝은 부분 추출 =====
-			// HDR 텍스처(800x600) -> Bright(400x300). 출력과 뷰포트가 400x300으로 바뀐다
+		// ===== 블룸 1: 밝은 부분 추출 (두 방식 공통) =====
+		// HDR 텍스처(800x600) -> Bright(400x300). 출력과 뷰포트가 400x300으로 바뀐다
 		m_BrightRT->SetRenderTarget(m_Direct3D->GetDeviceContext());
 		result = m_BrightPassShader->Render(
 			m_Direct3D->GetDeviceContext(),
 			m_bloomThreshold, m_SceneRT->GetShaderResourceView());
-		if (!result)
+		if (!result) return false;
+
+		if (m_bloomUseChain)
 		{
-			return false;
+			// ===== 블룸 2-A: 다운샘플 체인 =====
+			// Bright(400x300) → mip[0](200x150) → mip[1](100x75) → mip[2](50x37)
+			ID3D11ShaderResourceView* downSrc = m_BrightRT->GetShaderResourceView();
+			XMFLOAT2 downTexel = m_bloomTexel;
+
+			for (int i = 0; i < kBloomMipCount; i++)
+			{
+				m_bloomMips[i]->SetRenderTarget(m_Direct3D->GetDeviceContext());
+				result = m_bloomDownShader->Render(m_Direct3D->GetDeviceContext(), downTexel, downSrc);
+				if (!result) return false;
+
+				downSrc = m_bloomMips[i]->GetShaderResourceView();
+				downTexel = m_bloomMipTexel[i];
+			}
+
+			// ===== 블룸 3-A: 업샘플 + 더하기 =====
+			// mip[2] → mip[1] → mip[0] → Bright 순서로, 작은 레벨을 키워서 한 단계 큰 레벨에 "더한다"
+			// 더하기는 OM 단계의 Additive 블렌드(ONE + ONE)가 한다 → 출력 RT는 Clear하면 안 됨
+			m_Direct3D->EnableAdditiveBlending();
+
+			for (int i = kBloomMipCount - 1; i >= 0; i--)
+			{
+				// 출력: 한 단계 큰 레벨. 맨 위(i == 0)의 한 단계 위는 Bright
+				RenderTextureClass* upDst = (i > 0) ? m_bloomMips[i - 1] : m_BrightRT;
+				upDst->SetRenderTarget(m_Direct3D->GetDeviceContext());
+
+				// 입력: mip[i], texel도 입력(mip[i]) 기준
+				result = m_bloomUpShader->Render(m_Direct3D->GetDeviceContext(),
+					m_bloomMipTexel[i], m_bloomMips[i]->GetShaderResourceView());
+				if (!result)
+				{
+					m_Direct3D->DisableAdditiveBlending();   // 실패해도 블렌드는 되돌려 둔다
+					return false;
+				}
+			}
+
+			// 블렌드 상태는 바꿀 때까지 남는다 → 반드시 끄기 (안 끄면 톤맵이 백버퍼에 더해짐)
+			m_Direct3D->DisableAdditiveBlending();
+
+			// 모든 레벨이 더해진 Bright가 최종 블룸 결과
+			input = m_BrightRT->GetShaderResourceView();
 		}
-
-		// ===== 블룸 2: 가우시안 블러 (핑퐁) =====
-		nullSRV = nullptr;
-		input = m_BrightRT->GetShaderResourceView();   // 첫 입력 (블러 0회면 이게 그대로 블룸 결과)
-
-		for (int i = 0; i < m_bloomBlurCount; i++)
+		else
 		{
-			// 가로: input → A
-			// ① 이전 입력을 먼저 뺀다 (A가 아직 t0에 꽂혀 있을 수 있음)
-			m_Direct3D->GetDeviceContext()->PSSetShaderResources(0, 1, &nullSRV);
-			// ② A를 출력으로
-			m_BlurRT_A->SetRenderTarget(m_Direct3D->GetDeviceContext());
-			// ③ input을 t0에 꽂고 전체 화면 삼각형 그리기
-			result = m_BlurShader->Render(m_Direct3D->GetDeviceContext(), XMFLOAT2(m_bloomTexel.x, 0.0f), input);
-			if (!result) return false;
+			// ===== 블룸 2-B: 가우시안 블러 (핑퐁) — 3-4 방식 그대로 =====
+			input = m_BrightRT->GetShaderResourceView();
 
-			// 세로: A → B
-			// ① A를 뺀다
-			m_Direct3D->GetDeviceContext()->PSSetShaderResources(0, 1, &nullSRV);
-			// ② B를 출력으로
-			m_BlurRT_B->SetRenderTarget(m_Direct3D->GetDeviceContext());
-			// ③ A를 t0에 꽂고 전체 화면 삼각형 그리기
-			result = m_BlurShader->Render(m_Direct3D->GetDeviceContext(), XMFLOAT2(0.0f, m_bloomTexel.y), m_BlurRT_A->GetShaderResourceView());
-			if (!result) return false;
-			// 다음 루프에서 input은 B가 된다
-			input = m_BlurRT_B->GetShaderResourceView();
+			for (int i = 0; i < m_bloomBlurCount; i++)
+			{
+				// 가로: input → A
+				m_Direct3D->GetDeviceContext()->PSSetShaderResources(0, 1, &nullSRV);
+				m_BlurRT_A->SetRenderTarget(m_Direct3D->GetDeviceContext());
+				result = m_BlurShader->Render(m_Direct3D->GetDeviceContext(), XMFLOAT2(m_bloomTexel.x, 0.0f), input);
+				if (!result) return false;
+
+				// 세로: A → B
+				m_Direct3D->GetDeviceContext()->PSSetShaderResources(0, 1, &nullSRV);
+				m_BlurRT_B->SetRenderTarget(m_Direct3D->GetDeviceContext());
+				result = m_BlurShader->Render(m_Direct3D->GetDeviceContext(), XMFLOAT2(0.0f, m_bloomTexel.y), m_BlurRT_A->GetShaderResourceView());
+				if (!result) return false;
+
+				input = m_BlurRT_B->GetShaderResourceView();
+			}
 		}
 	}
 
@@ -760,7 +876,7 @@ bool ApplicationClass::Render()
 		m_gammaEnabled,
 		m_SceneRT->GetShaderResourceView(), // t0: 장면 (800×600)
 		input, // t1: 블룸 결과 (400×300)
-		m_bloomEnabled ? m_bloomStrength : 0.0f); // t2: 블룸 강도. 블룸 끄면 0으로
+		m_bloomEnabled ? (m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength) : 0.0f); // 블룸 세기: 끄면 0, 켜면 지금 모드의 세기); // t2: 블룸 강도. 블룸 끄면 0으로
 	if (!result)
 	{
 		return false;
