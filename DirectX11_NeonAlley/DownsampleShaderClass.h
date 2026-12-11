@@ -28,12 +28,12 @@ public:
     DownsampleShaderClass(const DownsampleShaderClass&);
     ~DownsampleShaderClass();
 
-    bool Initialize(ID3D11Device* device, HWND hwnd);
+    bool Initialize(ID3D11Device* device, HWND hwnd, const char* psEntry);
     void Shutdown();
     bool Render(ID3D11DeviceContext* deviceContext, XMFLOAT2 texelStep, ID3D11ShaderResourceView* sceneTexture);
 
 private:
-    bool InitializeShader(ID3D11Device*, HWND, WCHAR* vsFilename, WCHAR* psFilename);
+    bool InitializeShader(ID3D11Device*, HWND, WCHAR* vsFilename, WCHAR* psFilename, const char* psEntry);
     void ShutdownShader();
     void OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND hwnd, WCHAR* shaderFilename);
 

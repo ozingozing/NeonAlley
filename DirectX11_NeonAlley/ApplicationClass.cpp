@@ -19,6 +19,8 @@ ApplicationClass::ApplicationClass()
 	for (int i = 0; i < kBloomMipCount; i++)
 		m_bloomMips[i] = nullptr;
 	m_bloomDownShader = 0;
+	m_bloomDownShader13 = 0;
+	m_bloomDownShaderKaris = 0;
 	m_bloomUpShader = 0;
 
 	m_ToneMapShader = 0;
@@ -134,19 +136,22 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	if (m_bloomUseChain) sprintf_s(modeName, "Chain");
 	else                 sprintf_s(modeName, "Blur%d", m_bloomBlurCount);
 
-	sprintf_s(m_bloomText, "Bloom %s %s S %.2f T %.2f",
-		m_bloomEnabled ? "ON " : "OFF", modeName,
+	const char* tapName = !m_bloomUseChain ? ""
+		: m_bloomUseKaris ? (m_bloomUse13Tap ? " D13K" : " D4K")
+		: (m_bloomUse13Tap ? " D13" : " D4");
+	sprintf_s(m_bloomText, "Bloom %s %s%s S %.2f T %.2f",
+		m_bloomEnabled ? "ON " : "OFF", modeName, tapName,
 		m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength, m_bloomThreshold);
-	
+
 	m_BloomText = new TextClass;
 	result = m_BloomText->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(),
-		screenWidth, screenHeight, 32, m_Font, m_bloomText, 10, 70, 0.4f, 1.0f, 1.0f);
+		screenWidth, screenHeight, 48, m_Font, m_bloomText, 10, 70, 0.4f, 1.0f, 1.0f);
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the bloom text object.", L"Error", MB_OK);
 		return false;
 	}
-
+	
 	// Create and initialize the texture shader object.
 	m_TextureShader = new TextureShaderClass;
 
@@ -267,12 +272,28 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 
 	// 다운샘플링 셰이더 (Bloom.hlsl의 DownsamplePS)
 	m_bloomDownShader = new DownsampleShaderClass;
-	result = m_bloomDownShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	result = m_bloomDownShader->Initialize(m_Direct3D->GetDevice(), hwnd, "DownsamplePS");
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the downsample shader object.", L"Error", MB_OK);
 		return false;
 	}
+	m_bloomDownShader13 = new DownsampleShaderClass;
+	result = m_bloomDownShader13->Initialize(m_Direct3D->GetDevice(), hwnd, "Downsample13PS");
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the 13-tap downsample shader object.", L"Error", MB_OK);
+		return false;
+	}
+	// Karis 다운샘플 셰이더 (Bloom.hlsl의 Downsample13KarisPS) - 첫 단계 전용
+	m_bloomDownShaderKaris = new DownsampleShaderClass;
+	result = m_bloomDownShaderKaris->Initialize(m_Direct3D->GetDevice(), hwnd, "Downsample13KarisPS");
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the Karis downsample shader object.", L"Error", MB_OK);
+		return false;
+	}
+
 	// 업샘플링 셰이더 (Bloom.hlsl의 UpsamplePS)
 	m_bloomUpShader = new UpsampleShaderClass;
 	result = m_bloomUpShader->Initialize(m_Direct3D->GetDevice(), hwnd);
@@ -418,11 +439,25 @@ void ApplicationClass::Shutdown()
 		m_BlurRT_A = 0;
 	}
 
-	if(m_bloomUpShader)
+	if (m_bloomUpShader)
 	{
 		m_bloomUpShader->Shutdown();
 		delete m_bloomUpShader;
 		m_bloomUpShader = 0;
+	}
+
+	if (m_bloomDownShaderKaris)
+	{
+		m_bloomDownShaderKaris->Shutdown();
+		delete m_bloomDownShaderKaris;
+		m_bloomDownShaderKaris = 0;
+	}
+
+	if (m_bloomDownShader13)
+	{
+		m_bloomDownShader13->Shutdown();
+		delete m_bloomDownShader13;
+		m_bloomDownShader13 = 0;
 	}
 
 	if (m_bloomDownShader)
@@ -567,10 +602,15 @@ bool ApplicationClass::Frame(InputClass* Input)
 		if (m_bloomUseChain) sprintf_s(modeName, "Chain");
 		else                 sprintf_s(modeName, "Blur%d", m_bloomBlurCount);
 
-		sprintf_s(m_bloomText, "Bloom %s %s S %.2f T %.2f",
-			m_bloomEnabled ? "ON " : "OFF", modeName,
+		// 체인 모드일 때만 다운샘플 탭 수 표시 (블러 모드에선 의미 없음)
+		const char* tapName = !m_bloomUseChain ? ""
+			: m_bloomUseKaris ? (m_bloomUse13Tap ? " D13K" : " D4K")
+			: (m_bloomUse13Tap ? " D13" : " D4");
+
+		sprintf_s(m_bloomText, "Bloom %s %s%s S %.2f T %.2f",
+			m_bloomEnabled ? "ON " : "OFF", modeName, tapName,
 			m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength, m_bloomThreshold);
-		
+
 		result = m_BloomText->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_bloomText,
 			10, 70, 0.4f, 1.0f, 1.0f);
 		if (!result)
@@ -700,6 +740,24 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	}
 	m_prevChainKey = chainKey;
 
+	// 7: 다운샘플 방식 전환 (4탭 ↔ 13탭). 누른 순간 한 번만
+	bool tapKey = Input->IsKeyDown(DIK_7);
+	if (tapKey && !m_prevTapKey)
+	{
+		m_bloomUse13Tap = !m_bloomUse13Tap;
+		m_bloomTextDirty = true;
+	}
+	m_prevTapKey = tapKey;
+
+	// 8: 첫 다운샘플을 Karis 평균으로 (켜기/끄기). 누른 순간 한 번만
+	bool karisKey = Input->IsKeyDown(DIK_8);
+	if (karisKey && !m_prevKarisKey)
+	{
+		m_bloomUseKaris = !m_bloomUseKaris;
+		m_bloomTextDirty = true;   // 글자에 D13K 표시를 다시 만들기
+	}
+	m_prevKarisKey = karisKey;
+
 	// 5. 카메라에 적용
 	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
 	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
@@ -801,11 +859,15 @@ bool ApplicationClass::Render()
 			// Bright(400x300) → mip[0](200x150) → mip[1](100x75) → mip[2](50x37)
 			ID3D11ShaderResourceView* downSrc = m_BrightRT->GetShaderResourceView();
 			XMFLOAT2 downTexel = m_bloomTexel;
+			// 7번 키로 고른 다운샘플 셰이더 (둘 다 같은 클래스, 엔트리 이름만 다름)
+			DownsampleShaderClass* downShader = m_bloomUse13Tap ? m_bloomDownShader13 : m_bloomDownShader;
 
 			for (int i = 0; i < kBloomMipCount; i++)
 			{
 				m_bloomMips[i]->SetRenderTarget(m_Direct3D->GetDeviceContext());
-				result = m_bloomDownShader->Render(m_Direct3D->GetDeviceContext(), downTexel, downSrc);
+				// 첫 단계(Bright → mip[0])만 Karis로: 튀는 픽셀은 해상도 높은 여기서 생긴다
+				DownsampleShaderClass* shader = (i == 0 && m_bloomUseKaris) ? m_bloomDownShaderKaris : downShader;
+				result = shader->Render(m_Direct3D->GetDeviceContext(), downTexel, downSrc);
 				if (!result) return false;
 
 				downSrc = m_bloomMips[i]->GetShaderResourceView();
@@ -914,7 +976,6 @@ bool ApplicationClass::Render()
 	{
 		return false;
 	}
-
 
 	m_Direct3D->DisableAlphaBlending();  // 텍스트용으로 켠 블렌딩을 되돌림
 	m_Direct3D->TurnZBufferOn();

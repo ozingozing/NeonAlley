@@ -134,18 +134,26 @@ private:
 	bool m_bloomEnabled = true;
 	bool m_prevBloomKey = false;
 	float m_bloomStrength = 3.0f;
-	// Bloom쉐이더 - DownChain
+
+	/////// Bloom쉐이더 - DownChain ///////
 	bool  m_bloomUseChain = true;        // true: 다운/업 체인, false: 가우시안 핑퐁
-	float m_bloomStrengthChain = 1.0f;   // 체인 방식의 세기 (레벨 4개를 더해 총 밝기가 약 4배라 블러보다 작게)
+	float m_bloomStrengthChain = 0.8f;   // 체인 방식의 세기 (레벨 4개를 더해 총 밝기가 약 4배라 블러보다 작게)
 	bool  m_prevChainKey = false;        // 6번 키 "누른 순간" 판단용
 	static const int kBloomMipCount = 4;   // 블룸 다운체인 단계 수
+
+	bool m_bloomUse13Tap = false;   // false: 4탭 다운샘플, true: 13탭 다운샘플
+	bool m_prevTapKey = false;      // 7번 키 "누른 순간" 판단용
+	bool m_bloomUseKaris = false;   // true: 첫 다운샘플만 Karis 평균 (반딧불 억제)
+	bool m_prevKarisKey = false;    // 8번 키 "누른 순간" 판단용
+
 	RenderTextureClass* m_bloomMips[kBloomMipCount];   // 다운체인용 렌더타겟
 	XMFLOAT2 m_bloomMipTexel[kBloomMipCount];          // 레벨마다 한 칸의 UV 크기 (1/w, 1/h)
 	DownsampleShaderClass* m_bloomDownShader;   // 다운샘플링용 셰이더
+	DownsampleShaderClass* m_bloomDownShader13;
+	DownsampleShaderClass* m_bloomDownShaderKaris;   // 같은 클래스, 엔트리만 Downsample13KarisPS
 	UpsampleShaderClass* m_bloomUpShader;   // 업샘플링용 셰이더
 
-
-	// 텍스트 렌더링용 객체들
+	/////// 텍스트 렌더링용 객체들 ///////
 	FontShaderClass* m_FontShader;
 	FontClass* m_Font;
 	TextClass* m_Text;
@@ -153,7 +161,7 @@ private:
 	TextureClass* m_neonTubeTexture;	// 네온 튜브 텍스처
 	TextureClass* m_neonSignTexture;	// 네온 간판 텍스처
 
-	// Exposure 관련 변수
+	/////// Exposure 관련 변수 ///////
 	char  m_exposureText[32];
 	float m_lastExposure;      // 값이 바뀌었는지 확인용
 	float m_exposure;
@@ -162,13 +170,13 @@ private:
 	bool  m_gammaEnabled = true;      // 감마 보정 켜짐 여부 (시작은 켠 상태)
 	bool  m_prevGammaKey = false;    // 이전 프레임에 G가 눌려 있었는지
 
-	// FPS 관련 변수
+	/////// FPS 관련 변수 ///////
 	char  m_fpsText[32];       // "FPS: 1234 (0.81ms)" 문자열을 담을 칸 (TextClass 최대 길이 32와 맞춤)
 	int   m_lastFps;           // 지난번에 표시한 FPS. 바뀔 때만 글자를 다시 만들기 위해
 	TextClass* m_FpsText;      // FPS 텍스트 객체
 
-	// 블룸 상태 글자 (FPS 아래 줄)
-	char       m_bloomText[32];       // "Bloom ON  S 3.00  T 1.50  B 3"
+	/////// 블룸 상태 글자 (FPS 아래 줄) ///////
+	char       m_bloomText[48];   // "Bloom ON  Chain D13 S 0.80 T 1.50" (33글자) + 여유
 	TextClass* m_BloomText;
 	bool       m_bloomTextDirty = true; // 값이 바뀌었을 때만 글자를 다시 만든다 (처음엔 꼭 한 번)
 	bool       m_prevBlurKey = false;   // 5번 키 "누른 순간" 판단용

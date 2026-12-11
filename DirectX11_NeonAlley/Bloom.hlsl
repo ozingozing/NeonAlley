@@ -24,6 +24,11 @@ SamplerState linearSampler : register(s0);
 // → 블러해도 전체 밝기가 그대로
 static const float weights[5] = { 0.204, 0.180, 0.124, 0.066, 0.028 };
 
+float Luma(float3 c)
+{
+    return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+
 VSOut FullscreenVS(uint id : SV_VertexID)
 {
     VSOut output;
@@ -84,6 +89,84 @@ float4 DownsamplePS(VSOut input) : SV_TARGET
 
     // 2x2 평균 4개를 다시 평균 → 4x4 = 16칸 평균 (읽기는 4번)
     float3 color = (a + b + c + e) * 0.25;
+    
+    return float4(color, 1.0);
+}
+
+float4 Downsample13PS(VSOut input) : SV_TARGET
+{
+    float2 ts = texelStep; // 입력 텍셀 한 칸 (g는 가운데 탭 이름으로 쓸 거라 피함)
+    float2 uv = input.uv;
+
+    // 중심
+    float3 g = sceneTexture.Sample(linearSampler, uv + float2(0, 0) * ts).rgb;
+    
+    // ── 가운데 묶음: ±1칸 대각선 (지금 4탭과 같은 위치) ──
+    float3 d = sceneTexture.Sample(linearSampler, uv + float2(-1, -1) * ts).rgb;
+    float3 e = sceneTexture.Sample(linearSampler, uv + float2(1, -1) * ts).rgb;
+    float3 i = sceneTexture.Sample(linearSampler, uv + float2(-1, 1) * ts).rgb;
+    float3 j = sceneTexture.Sample(linearSampler, uv + float2(1, 1) * ts).rgb;
+    // ── ±2칸 격자 9개 ──
+    float3 a = sceneTexture.Sample(linearSampler, uv + float2(-2, -2) * ts).rgb;
+    float3 b = sceneTexture.Sample(linearSampler, uv + float2(0, -2) * ts).rgb;
+    float3 c = sceneTexture.Sample(linearSampler, uv + float2(2, -2) * ts).rgb;
+    float3 f = sceneTexture.Sample(linearSampler, uv + float2(-2, 0) * ts).rgb;
+    float3 h = sceneTexture.Sample(linearSampler, uv + float2(2, 0) * ts).rgb;
+    float3 k = sceneTexture.Sample(linearSampler, uv + float2(-2, 2) * ts).rgb;
+    float3 l = sceneTexture.Sample(linearSampler, uv + float2(0, 2) * ts).rgb;
+    float3 m = sceneTexture.Sample(linearSampler, uv + float2(2, 2) * ts).rgb;
+    
+    
+    // ── 가중치: 같은 값끼리 묶어서 한 번에 ──
+    float3 color = (d + e + i + j) * 0.125 // 가운데 묶음 (탭당 0.125)
+                 + g * 0.125 // 귀퉁이 묶음 4개에 다 들어감
+                 + (b + f + h + l) * 0.0625 // 귀퉁이 묶음 2개에 들어감
+                 + (a + c + k + m) * 0.03125; // 귀퉁이 묶음 1개에만 들어감
+    
+    return float4(color, 1.0);
+}
+
+float4 Downsample13KarisPS(VSOut input) : SV_TARGET
+{
+    
+    float2 ts = texelStep; // 입력 텍셀 한 칸 (g는 가운데 탭 이름으로 쓸 거라 피함)
+    float2 uv = input.uv;
+
+    // 중심
+    float3 g = sceneTexture.Sample(linearSampler, uv + float2(0, 0) * ts).rgb;
+    
+    // ── 가운데 묶음: ±1칸 대각선 (지금 4탭과 같은 위치) ──
+    float3 d = sceneTexture.Sample(linearSampler, uv + float2(-1, -1) * ts).rgb;
+    float3 e = sceneTexture.Sample(linearSampler, uv + float2(1, -1) * ts).rgb;
+    float3 i = sceneTexture.Sample(linearSampler, uv + float2(-1, 1) * ts).rgb;
+    float3 j = sceneTexture.Sample(linearSampler, uv + float2(1, 1) * ts).rgb;
+    // ── ±2칸 격자 9개 ──
+    float3 a = sceneTexture.Sample(linearSampler, uv + float2(-2, -2) * ts).rgb;
+    float3 b = sceneTexture.Sample(linearSampler, uv + float2(0, -2) * ts).rgb;
+    float3 c = sceneTexture.Sample(linearSampler, uv + float2(2, -2) * ts).rgb;
+    float3 f = sceneTexture.Sample(linearSampler, uv + float2(-2, 0) * ts).rgb;
+    float3 h = sceneTexture.Sample(linearSampler, uv + float2(2, 0) * ts).rgb;
+    float3 k = sceneTexture.Sample(linearSampler, uv + float2(-2, 2) * ts).rgb;
+    float3 l = sceneTexture.Sample(linearSampler, uv + float2(0, 2) * ts).rgb;
+    float3 m = sceneTexture.Sample(linearSampler, uv + float2(2, 2) * ts).rgb;
+    
+    
+    // ── 1. 2×2 묶음 5개의 평균 ──
+    float3 c0 = (d + e + i + j) * 0.25; // 가운데
+    float3 c1 = (a + b + f + g) * 0.25; // 왼쪽 위
+    float3 c2 = (b + c + g + h) * 0.25; // 오른쪽 위
+    float3 c3 = (f + g + k + l) * 0.25; // 왼쪽 아래
+    float3 c4 = (g + h + l + m) * 0.25; // 오른쪽 아래
+    
+    // ── 2. 묶음 가중치 × 1/(1+밝기): 묶음 하나하나를 따로 눌러 준다 ──
+    float w0 = 0.5   / (1.0 + Luma(c0));   // 밝기는 숫자 하나라 float
+    float w1 = 0.125 / (1.0 + Luma(c1));
+    float w2 = 0.125 / (1.0 + Luma(c2));
+    float w3 = 0.125 / (1.0 + Luma(c3));
+    float w4 = 0.125 / (1.0 + Luma(c4));
+    
+    // ── 3. 그냥 더한다. 가중치 합으로 나누면 같이 줄어든 만큼 다시 커져서 효과가 사라짐 (#21 10장) ──
+    float3 color = (c0 * w0 + c1 * w1 + c2 * w2 + c3 * w3 + c4 * w4);
     
     return float4(color, 1.0);
 }

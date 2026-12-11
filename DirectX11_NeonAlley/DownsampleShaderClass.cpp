@@ -16,7 +16,7 @@ DownsampleShaderClass::~DownsampleShaderClass()
 {
 }
 
-bool DownsampleShaderClass::Initialize(ID3D11Device* device, HWND hwnd)
+bool DownsampleShaderClass::Initialize(ID3D11Device* device, HWND hwnd, const char* psEntry)
 {
 	bool result;
 	wchar_t vsFilename[128];
@@ -34,7 +34,7 @@ bool DownsampleShaderClass::Initialize(ID3D11Device* device, HWND hwnd)
 		return false;
 	}
 	// 버텍스 및 픽셀 셰이더를 초기화합니다.
-	result = InitializeShader(device, hwnd, vsFilename, psFilename);
+	result = InitializeShader(device, hwnd, vsFilename, psFilename, psEntry);
 	if (!result)
 	{
 		return false;
@@ -62,7 +62,7 @@ bool DownsampleShaderClass::Render(ID3D11DeviceContext* deviceContext, XMFLOAT2 
 	return true;
 }
 
-bool DownsampleShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* vsFilename, WCHAR* psFilename)
+bool DownsampleShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* vsFilename, WCHAR* psFilename, const char* psEntry)
 {
 	// 셰이더 초기화 코드 작성
 	HRESULT result;
@@ -94,7 +94,7 @@ bool DownsampleShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WC
 	}
 
 	// 픽셀 셰이더 코드를 컴파일합니다.
-	result = D3DCompileFromFile(psFilename, NULL, NULL, "DownsamplePS", "ps_5_0", D3D10_SHADER_ENABLE_STRICTNESS, 0,
+	result = D3DCompileFromFile(psFilename, NULL, NULL, psEntry, "ps_5_0", D3D10_SHADER_ENABLE_STRICTNESS, 0,
 		&pixelShaderBuffer, &errorMessage);
 	if (FAILED(result))
 	{
