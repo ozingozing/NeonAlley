@@ -23,6 +23,8 @@ ApplicationClass::ApplicationClass()
 	m_bloomDownShaderKaris = 0;
 	m_bloomUpShader = 0;
 
+	m_ReflectionRT = 0;
+
 	m_ToneMapShader = 0;
 	m_NeonShader = 0;
 	m_FontShader = 0;
@@ -151,7 +153,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		MessageBox(hwnd, L"Could not initialize the bloom text object.", L"Error", MB_OK);
 		return false;
 	}
-	
+
 	// Create and initialize the texture shader object.
 	m_TextureShader = new TextureShaderClass;
 
@@ -247,6 +249,15 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the bright render texture (400x300).", L"Error", MB_OK);
+		return false;
+	}
+
+	// ===== 물웅덩이 반사용 텍스처: HDR (800x600) =====
+	m_ReflectionRT = new RenderTextureClass;
+	result = m_ReflectionRT->Initialize(m_Direct3D->GetDevice(), screenWidth, screenHeight, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the reflection render texture (800x600).", L"Error", MB_OK);
 		return false;
 	}
 
@@ -476,6 +487,13 @@ void ApplicationClass::Shutdown()
 			m_bloomMips[i] = 0;
 		}
 	}
+	
+	if (m_ReflectionRT)
+	{
+		m_ReflectionRT->Shutdown();
+		delete m_ReflectionRT;
+		m_ReflectionRT = 0;
+	}
 
 	if (m_BrightRT)
 	{
@@ -644,13 +662,100 @@ bool ApplicationClass::Frame(InputClass* Input)
 	{
 		glassTranslation -= 1.0f;
 	}
+	
+	// Frame() 안, 반사 패스보다 앞
+	// 빛은 프레임마다 한 번만 보낸다 (#12). 반사 패스와 장면 패스가 같이 쓴다
+	result = m_TextureShader->SetLights(m_Direct3D->GetDeviceContext(), kAmbientNight, kLights, kLightCount);
+	if (!result)
+	{
+		return false;
+	}
 
+	// Render Reflect
+	result = RenderReflectionToTexture();
+	if (!result)
+	{
+		return false;
+	}
 	// Render the graphics scene.
 	result = Render();
 	if (!result)
 	{
 		return false;
 	}
+	return true;
+}
+
+bool ApplicationClass::RenderReflectionToTexture()
+{
+	XMMATRIX worldMatrix, reflectionViewMatrix, projectionMatrix;
+	ID3D11DeviceContext* ctx = m_Direct3D->GetDeviceContext();
+	bool result;
+
+	// ① 목적지를 반사 텍스처로 + 지우기
+	//    → 778~779행에서 m_SceneRT 자리에 무엇을 넣으면 될까?
+	m_ReflectionRT->SetRenderTarget(ctx);
+	m_ReflectionRT->ClearRenderTarget(ctx, 0.0f, 0.0f, 0.0f, 1.0f);
+
+	// ② 반사 카메라 만들기 + 그 뷰 행렬 받기
+	//    → 우리 바닥 높이는? 인자는 몇 개 넘겨야 할까? (헤더엔 기본값이 없어)
+	m_Camera->RenderReflection(0.0f, true);                  // 계산: m_reflectionViewMatrix에 저장
+	m_Camera->GetReflectionViewMatrix(reflectionViewMatrix); // 꺼내기
+
+	// ③ 투영 행렬: 장면 패스와 같은 것 (791행)
+	m_Direct3D->GetProjectionMatrix(projectionMatrix);
+
+	// ④ 장면 오브젝트를 그린다. 단, 바닥(0번)은 빼고
+	//    → 794~810행 반복문을 복사하되, viewMatrix 대신 무엇을?
+	//    → 범위 기반 for(:)는 "몇 번째인지"를 모른다. 0번을 어떻게 건너뛸까? (힌트 4)
+	// 장면 오브젝트를 하나씩 그리기
+	for (size_t i = 1; i < m_sceneObjects.size(); i++)
+	{
+		XMMATRIX scaleMatrix = XMMatrixScaling(m_sceneObjects[i].scale.x, m_sceneObjects[i].scale.y, m_sceneObjects[i].scale.z);
+		XMMATRIX rotationMatrix = XMMatrixRotationY(XMConvertToRadians(m_sceneObjects[i].rotationY));
+		XMMATRIX moveMatrix = XMMatrixTranslation(m_sceneObjects[i].position.x, m_sceneObjects[i].position.y, m_sceneObjects[i].position.z);
+		worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;
+
+		m_sceneObjects[i].model->Render(m_Direct3D->GetDeviceContext());
+		result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
+			m_sceneObjects[i].model->GetIndexCount(),
+			worldMatrix, reflectionViewMatrix, projectionMatrix,
+			m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling);
+		if (!result)
+		{
+			return false;
+		}
+	}
+
+
+	// ⑤ 네온도 그린다
+	//    → 814~836행을 복사. 가산 블렌드 켜기 / m_Cube->Render 한 번 / 반복 / 블렌드 끄기
+	//    → 여기도 viewMatrix를 바꿔야 할 곳이 있어
+	// ===== 네온: 같은 HDR 텍스처에, 깊이 버퍼 켠 상태로 (건물에 가려질 땐 가려지게) =====
+	// 가산 블렌드: 결과 = 네온 색 + 이미 그려진 벽 색. 마스크가 0인 곳은 벽 그대로 남는다
+	m_Direct3D->EnableAdditiveBlending();
+
+	m_Cube->Render(m_Direct3D->GetDeviceContext());   // 전부 m_Cube라서 버퍼는 한 번만 올려도 됨
+	for (const NeonObject& neon : m_neonObjects)
+	{
+		XMMATRIX scaleMatrix = XMMatrixScaling(neon.scale.x, neon.scale.y, neon.scale.z);
+		XMMATRIX rotationMatrix = XMMatrixRotationY(XMConvertToRadians(neon.rotationY));
+		XMMATRIX moveMatrix = XMMatrixTranslation(neon.position.x, neon.position.y, neon.position.z);
+		worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;   // S × R × T
+
+		result = m_NeonShader->Render(m_Direct3D->GetDeviceContext(),
+			m_Cube->GetIndexCount(),
+			worldMatrix, reflectionViewMatrix, projectionMatrix,
+			neon.mask,                 // 텍스처 인자: 네온은 안 씀
+			neon.color, neon.intensity);
+		if (!result)
+		{
+			return false;
+		}
+	}
+	// 블렌드 상태는 바꿀 때까지 남는다 → 반드시 끄기 (안 끄면 다음 장면 패스의 벽까지 가산으로 그려짐)
+	m_Direct3D->DisableAdditiveBlending();
+	
 	return true;
 }
 
@@ -777,13 +882,6 @@ bool ApplicationClass::Render()
 	// 장면을 HDR 텍스처에 그린다
 	m_SceneRT->SetRenderTarget(m_Direct3D->GetDeviceContext());
 	m_SceneRT->ClearRenderTarget(m_Direct3D->GetDeviceContext(), 0.0f, 0.0f, 0.0f, 1.0f);
-
-	// Set the lights in the shader.
-	result = m_TextureShader->SetLights(m_Direct3D->GetDeviceContext(), kAmbientNight, kLights, kLightCount);
-	if (!result)
-	{
-		return false;
-	}
 
 	// Get the world, view, and projection matrices from the camera and d3d objects.
 	m_Direct3D->GetWorldMatrix(worldMatrix);

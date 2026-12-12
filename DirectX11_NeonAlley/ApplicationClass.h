@@ -99,6 +99,8 @@ public:
 	void Shutdown();
 	bool Frame(InputClass*);
 
+	bool RenderReflectionToTexture();
+
 private:
 	bool IsKeyDown(unsigned char key);
 	bool Render();
@@ -152,6 +154,9 @@ private:
 	DownsampleShaderClass* m_bloomDownShader13;
 	DownsampleShaderClass* m_bloomDownShaderKaris;   // 같은 클래스, 엔트리만 Downsample13KarisPS
 	UpsampleShaderClass* m_bloomUpShader;   // 업샘플링용 셰이더
+
+	/////// Reflection Shader ///////
+	RenderTextureClass* m_ReflectionRT;
 
 	/////// 텍스트 렌더링용 객체들 ///////
 	FontShaderClass* m_FontShader;
