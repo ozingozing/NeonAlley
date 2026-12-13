@@ -10,7 +10,7 @@
 //    화면의 Bloom 글자에 모드(Chain D4 등)와 반사 세기(R)가 함께 나온다.
 // 0: 포트폴리오 화면용. 위 키가 빠지고 글자는 "Bloom ON S 0.80 T 1.50"만 나온다. 값은 아래 기본값으로 고정.
 // 블로그 #20, #21의 블룸 실험을 다시 하거나 4-3에서 반사 세기를 정할 때 1로 바꿔서 빌드한다.
-#define NEONALLEY_DEBUG_KEYS 1
+#define NEONALLEY_DEBUG_KEYS 0
 
 ///////////////////////
 // MY CLASS INCLUDES //
