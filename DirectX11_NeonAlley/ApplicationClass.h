@@ -28,6 +28,7 @@
 #include "BlurShaderClass.h"
 #include "DownsampleShaderClass.h"
 #include "UpsampleShaderClass.h"
+#include "FloorShaderClass.h"
 
 
 /////////////
@@ -113,6 +114,7 @@ private:
 private:
 	D3DClass* m_Direct3D;
 	CameraClass* m_Camera;
+	FloorShaderClass* m_FloorShader;
 	TextureShaderClass* m_TextureShader;
 	ModelClass* m_Cube;
 	std::vector<SceneObject> m_sceneObjects;   // 골목에 놓을 물체 목록

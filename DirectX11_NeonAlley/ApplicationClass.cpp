@@ -11,6 +11,9 @@ ApplicationClass::ApplicationClass()
 	m_Cube = 0;
 	m_Timer = 0;
 
+	m_FloorShader = 0;
+	m_TextureShader = 0;
+
 	m_SceneRT = 0;
 	m_BrightRT = 0;
 	m_BlurRT_A = 0;
@@ -161,6 +164,15 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the texture shader object.", L"Error", MB_OK);
+		return false;
+	}
+
+	m_FloorShader = new FloorShaderClass;
+
+	result = m_FloorShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the floor shader object.", L"Error", MB_OK);
 		return false;
 	}
 
@@ -522,6 +534,13 @@ void ApplicationClass::Shutdown()
 		m_BloomText->Shutdown();
 		delete m_BloomText;
 		m_BloomText = 0;
+	}
+
+	if (m_FloorShader)
+	{
+		m_FloorShader->Shutdown();
+		delete m_FloorShader;
+		m_FloorShader = 0;
 	}
 
 	// Release the texture shader object.
@@ -888,19 +907,40 @@ bool ApplicationClass::Render()
 	m_Camera->GetViewMatrix(viewMatrix);
 	m_Direct3D->GetProjectionMatrix(projectionMatrix);
 
-	// 장면 오브젝트를 하나씩 그리기
-	for (const SceneObject& obj : m_sceneObjects)
-	{
-		XMMATRIX scaleMatrix = XMMatrixScaling(obj.scale.x, obj.scale.y, obj.scale.z);
-		XMMATRIX rotationMatrix = XMMatrixRotationY(XMConvertToRadians(obj.rotationY));
-		XMMATRIX moveMatrix = XMMatrixTranslation(obj.position.x, obj.position.y, obj.position.z);
-		worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;
+	XMMATRIX reflectionViewMatrix;
+	m_Camera->GetReflectionViewMatrix(reflectionViewMatrix);   // 반사 패스에서 이번 프레임에 계산된 행렬 꺼내기
 
-		obj.model->Render(m_Direct3D->GetDeviceContext());
-		result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
-			obj.model->GetIndexCount(),
-			worldMatrix, viewMatrix, projectionMatrix,
-			obj.model->GetTexture(), obj.uvTiling);
+	// 장면 오브젝트를 하나씩 그리기
+	for (size_t i = 0; i < m_sceneObjects.size(); i++)
+	{
+		XMMATRIX scaleMatrix = XMMatrixScaling(m_sceneObjects[i].scale.x, m_sceneObjects[i].scale.y, m_sceneObjects[i].scale.z);
+		XMMATRIX rotationMatrix = XMMatrixRotationY(XMConvertToRadians(m_sceneObjects[i].rotationY));
+		XMMATRIX moveMatrix = XMMatrixTranslation(m_sceneObjects[i].position.x, m_sceneObjects[i].position.y, m_sceneObjects[i].position.z);
+		worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;
+		
+		m_sceneObjects[i].model->Render(m_Direct3D->GetDeviceContext());
+
+		if (i == 0)
+		{
+			result = m_FloorShader->Render(m_Direct3D->GetDeviceContext(),
+				m_sceneObjects[i].model->GetIndexCount(),
+				worldMatrix, viewMatrix, projectionMatrix,
+				m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling,
+				reflectionViewMatrix,
+				m_ReflectionRT->GetShaderResourceView());
+
+			// t1 풀기: 다음 프레임 반사 패스가 m_ReflectionRT를 렌더 타깃으로 쓸 때 SRV로 꽂혀 있으면 안 됨
+			ID3D11ShaderResourceView* nullSRV = nullptr;
+			m_Direct3D->GetDeviceContext()->PSSetShaderResources(1, 1, &nullSRV);
+		}
+		else
+		{
+			result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
+				m_sceneObjects[i].model->GetIndexCount(),
+				worldMatrix, viewMatrix, projectionMatrix,
+				m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling);
+		}
+
 		if (!result)
 		{
 			return false;

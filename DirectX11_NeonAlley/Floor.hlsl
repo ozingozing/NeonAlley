@@ -1,0 +1,163 @@
+////////////////////////////////////////////////////////////////////////////////
+// 설명: 텍스처 매핑, 선형 네온 광원(Tube Light), 평면 반사를 지원하는 정점/픽셀 셰이더
+////////////////////////////////////////////////////////////////////////////////
+
+/////////////
+// 전역 변수 //
+/////////////
+#define MAX_LIGHTS 8
+
+// 변환 행렬 버퍼
+cbuffer MatrixBuffer : register(b0)
+{
+    matrix worldMatrix;
+    matrix viewMatrix;
+    matrix projectionMatrix;
+};
+
+// 기본 텍스처 및 샘플러
+Texture2D shaderTexture : register(t0);
+SamplerState SampleType : register(s0);
+
+// 평면 반사 텍스처 및 샘플러 (경계면 왜곡 방지를 위해 Clamp 사용)
+Texture2D reflectionTexture : register(t1);
+SamplerState ClampSampler : register(s1);
+
+//////////////
+// 타입 정의 //
+//////////////
+
+struct VertexInputType
+{
+    float4 position : POSITION;
+    float2 tex : TEXCOORD0;
+    float3 normal : NORMAL;
+};
+
+struct PixelInputType
+{
+    float4 position : SV_POSITION;
+    float2 tex : TEXCOORD0;
+    float3 worldPos : TEXCOORD1;
+    float3 normal : NORMAL;
+    float4 reflectionPosition : TEXCOORD2;
+};
+
+// UV 타일링 버퍼 (16바이트 정렬 패딩 포함)
+cbuffer UvBuffer : register(b1)
+{
+    float2 uvTiling;
+    float2 uvPadding;
+};
+
+// 선형 점광원(네온관) 데이터 구조체 (16바이트 단위 3슬롯 정렬)
+struct PointLight
+{
+    float3 position; // 광원 중심 좌표
+    float range; // 최대 영향 반경
+    float3 color; // 광원 색상
+    float intensity; // 광원 세기
+    float3 halfExtent; // 중심에서 광원 양 끝까지의 반길이 벡터
+    float padding;
+};
+
+// 조명 버퍼
+cbuffer LightBufferType : register(b2)
+{
+    float3 ambientColor;
+    int lightCount;
+    PointLight pointLights[MAX_LIGHTS];
+};
+
+// 반사 카메라 뷰 행렬 버퍼
+cbuffer ReflectionBufferType : register(b3)
+{
+    matrix reflectionViewMatrix;
+};
+
+////////////////////////////////////////////////////////////////////////////////
+// 정점 셰이더 (Vertex Shader)
+////////////////////////////////////////////////////////////////////////////////
+PixelInputType TextureVertexShader(VertexInputType input)
+{
+    PixelInputType output;
+
+    input.position.w = 1.0f;
+
+    // 월드 좌표 계산 및 투영 공간 변환 (WVP)
+    output.position = mul(input.position, worldMatrix);
+    output.worldPos = mul(input.position, worldMatrix).xyz;
+    output.position = mul(output.position, viewMatrix);
+    output.position = mul(output.position, projectionMatrix);
+
+    // UV 타일링 적용
+    output.tex = input.tex * uvTiling;
+
+    // 월드 공간 노멀 계산 (비균등 스케일 보정을 위해 정규화)
+    output.normal = normalize(mul(input.normal, (float3x3) worldMatrix));
+    
+    // 반사 카메라 기준 클립 공간 좌표 계산
+    output.reflectionPosition = mul(float4(output.worldPos, 1.0f), reflectionViewMatrix);
+    output.reflectionPosition = mul(output.reflectionPosition, projectionMatrix);
+    
+    return output;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// 픽셀 셰이더 (Pixel Shader)
+////////////////////////////////////////////////////////////////////////////////
+float4 TexturePixelShader(PixelInputType input) : SV_TARGET
+{
+    // 텍스처 샘플링 및 감마 -> 리니어 색공간 변환
+    float4 textureColor = shaderTexture.Sample(SampleType, input.tex);
+    textureColor.rgb = pow(textureColor.rgb, 2.2);
+    
+    // 보간된 노멀 재정규화 및 환경광 초기화
+    float3 N = normalize(input.normal);
+    float3 lighting = ambientColor;
+    
+    // 선형 점광원(네온관) 누적 계산
+    for (int i = 0; i < lightCount; i++)
+    {
+        // 광원 선분의 양 끝점(A, B) 및 방향 벡터 계산
+        float3 A = pointLights[i].position - pointLights[i].halfExtent;
+        float3 B = pointLights[i].position + pointLights[i].halfExtent;
+        float3 AB = B - A;
+        
+        // 현재 픽셀에서 광원 선분 위의 가장 가까운 지점(C) 투영
+        float t = saturate(dot(input.worldPos - A, AB) / max(dot(AB, AB), 1e-4));
+        float3 C = A + t * AB;
+        
+        // 픽셀에서 광원 최단점까지의 방향(L)과 거리(d)
+        float3 L = C - input.worldPos;
+        float d = length(L);
+        L = L / d;
+    
+        // 확산광(Lambertian) 계수
+        float NdotL = max(dot(N, L), 0.0f);
+ 
+        // 거리 감쇠 (Karis 감쇠 모델 + 반경 윈도우 함수)
+        float x = d / pointLights[i].range;
+        float x2 = x * x;
+        float x4 = x2 * x2;
+        float window = saturate(1.0f - x4);
+        window = window * window;
+        float atten = window / (d * d + 1.0f);
+    
+        lighting += pointLights[i].color * pointLights[i].intensity * NdotL * atten;
+    }
+    
+    // 알베도 색상에 최종 조명 적용
+    textureColor.rgb *= lighting;
+    
+    // 투영 반사 텍스처 UV 변환 (NDC [-1, 1] -> UV [0, 1], Y축 반전)
+    float2 reflUV;
+    reflUV.x = input.reflectionPosition.x / input.reflectionPosition.w * 0.5f + 0.5f;
+    reflUV.y = -input.reflectionPosition.y / input.reflectionPosition.w * 0.5f + 0.5f;
+    
+    // 반사광 샘플링 및 합성
+    float3 reflection = reflectionTexture.Sample(ClampSampler, reflUV).rgb;
+    textureColor.rgb += reflection * 0.5f;
+    
+    return textureColor;
+}
