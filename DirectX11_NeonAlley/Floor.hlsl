@@ -69,10 +69,12 @@ cbuffer LightBufferType : register(b2)
     PointLight pointLights[MAX_LIGHTS];
 };
 
-// 반사 카메라 뷰 행렬 버퍼
+// 반사 버퍼: 반사 뷰 행렬은 정점 셰이더가, 반사 세기는 픽셀 셰이더가 읽는다 (C++에서 VS b3, PS b3 둘 다에 꽂아야 함)
 cbuffer ReflectionBufferType : register(b3)
 {
     matrix reflectionViewMatrix;
+    float reflectionStrength;
+    float3 padding;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -157,7 +159,7 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     
     // 반사광 샘플링 및 합성
     float3 reflection = reflectionTexture.Sample(ClampSampler, reflUV).rgb;
-    textureColor.rgb += reflection * 0.5f;
+    textureColor.rgb += reflection * reflectionStrength;
     
     return textureColor;
 }

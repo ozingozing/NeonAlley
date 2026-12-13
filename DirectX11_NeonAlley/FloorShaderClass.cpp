@@ -76,7 +76,8 @@ bool FloorShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT2 uvTiling,
 	XMMATRIX reflectionViewMatrix,
-	ID3D11ShaderResourceView* reflectionView)
+	ID3D11ShaderResourceView* reflectionView,
+	float reflectionStrength)
 {
 	bool result;
 
@@ -87,7 +88,7 @@ bool FloorShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount
 		viewMatrix,
 		projectionMatrix,
 		texture, uvTiling, reflectionViewMatrix,
-		reflectionView);
+		reflectionView, reflectionStrength);
 	if (!result)
 	{
 		return false;
@@ -246,7 +247,7 @@ bool FloorShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* 
 		return false;
 	}
 
-	// 반사 상수 버퍼 (Floor.hlsl의 cbuffer ReflectionBufferType : register(b3)). 행렬 하나 = 64바이트
+	// 반사 상수 버퍼 (Floor.hlsl의 cbuffer ReflectionBufferType : register(b3)). 반사 뷰 행렬 64 + 세기 4 + 패딩 12 = 80바이트
 	reflectionBufferDesc.Usage = D3D11_USAGE_DYNAMIC;
 	reflectionBufferDesc.ByteWidth = sizeof(ReflectionBufferType);
 	reflectionBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
@@ -404,7 +405,8 @@ bool FloorShaderClass::SetShaderParameters(
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT2 uvTiling,
 	XMMATRIX reflectionViewMatrix,
-	ID3D11ShaderResourceView* reflectionView)
+	ID3D11ShaderResourceView* reflectionView,
+	float reflectionStrength)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -467,6 +469,9 @@ bool FloorShaderClass::SetShaderParameters(
 	// 반사 뷰 행렬(위에서 전치함)을 상수 버퍼에 복사합니다.
 	reflectDataPtr->reflectionViewMatrix = reflectionViewMatrix;
 
+	// 반사세기를 넣어준다
+	reflectDataPtr->reflectionStrength = reflectionStrength;
+
 	// 반사 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_reflectionBuffer, 0);
 
@@ -484,8 +489,9 @@ bool FloorShaderClass::SetShaderParameters(
 	// 반사 상수 버퍼를 버텍스 셰이더 b3에 설정합니다. (Floor.hlsl의 ReflectionBufferType : register(b3))
 	bufferNumber = 3;
 	deviceContext->VSSetConstantBuffers(bufferNumber, 1, &m_reflectionBuffer);
+	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_reflectionBuffer);
 
-		// 바닥 텍스처를 픽셀 셰이더 t0에 설정합니다.
+	// 바닥 텍스처를 픽셀 셰이더 t0에 설정합니다.
 	deviceContext->PSSetShaderResources(0, 1, &texture);
 
 	// 반사 텍스처를 픽셀 셰이더 t1에 설정합니다. (Floor.hlsl의 reflectionTexture : register(t1))

@@ -5,6 +5,13 @@
 #ifndef _APPLICATIONCLASS_H_
 #define _APPLICATIONCLASS_H_
 
+// ===== 실험용 키 스위치 =====
+// 1: 블룸 실험 키(5 블러 횟수, 6 체인/블러, 7 4탭/13탭, 8 Karis)와 반사 세기 키(9 줄이기, 0 늘리기)가 켜지고,
+//    화면의 Bloom 글자에 모드(Chain D4 등)와 반사 세기(R)가 함께 나온다.
+// 0: 포트폴리오 화면용. 위 키가 빠지고 글자는 "Bloom ON S 0.80 T 1.50"만 나온다. 값은 아래 기본값으로 고정.
+// 블로그 #20, #21의 블룸 실험을 다시 하거나 4-3에서 반사 세기를 정할 때 1로 바꿔서 빌드한다.
+#define NEONALLEY_DEBUG_KEYS 1
+
 ///////////////////////
 // MY CLASS INCLUDES //
 ///////////////////////
@@ -159,6 +166,7 @@ private:
 
 	/////// Reflection Shader ///////
 	RenderTextureClass* m_ReflectionRT;
+	float m_reflectionStrength = 0.5f;   // 바닥에 더하는 반사의 세기 (Floor.hlsl b3 reflectionStrength). 9/0 키는 NEONALLEY_DEBUG_KEYS가 1일 때만
 
 	/////// 텍스트 렌더링용 객체들 ///////
 	FontShaderClass* m_FontShader;
@@ -183,7 +191,7 @@ private:
 	TextClass* m_FpsText;      // FPS 텍스트 객체
 
 	/////// 블룸 상태 글자 (FPS 아래 줄) ///////
-	char       m_bloomText[48];   // "Bloom ON  Chain D13 S 0.80 T 1.50" (33글자) + 여유
+	char       m_bloomText[48];   // 가장 긴 글자 "Bloom OFF Chain D13K S 5.00 T 5.00 R 1.00" (41글자) + 여유
 	TextClass* m_BloomText;
 	bool       m_bloomTextDirty = true; // 값이 바뀌었을 때만 글자를 다시 만든다 (처음엔 꼭 한 번)
 	bool       m_prevBlurKey = false;   // 5번 키 "누른 순간" 판단용

@@ -54,7 +54,9 @@ private:
 
 	struct ReflectionBufferType
 	{
-		XMMATRIX reflectionViewMatrix;
+		XMMATRIX reflectionViewMatrix;   // 0~63
+		float    reflectionStrength;     // 64~67
+		XMFLOAT3 padding;                // 68~79 (16바이트 배수 맞추기)
 	};
 
 public:
@@ -68,7 +70,11 @@ public:
 	// 셰이더 관련 리소스를 해제하는 함수
 	void Shutdown();
 	// 바닥을 그리는 함수 (바닥 텍스처 + 반사 텍스처)
-	bool Render(ID3D11DeviceContext*, int, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2, XMMATRIX, ID3D11ShaderResourceView*);
+	bool Render(ID3D11DeviceContext*, int,
+		XMMATRIX, XMMATRIX, XMMATRIX,
+		ID3D11ShaderResourceView*,
+		XMFLOAT2,
+		XMMATRIX, ID3D11ShaderResourceView*, float);
 private:
 	// 셰이더 파일을 초기화하는 함수
 	bool InitializeShader(ID3D11Device*, HWND, WCHAR*, WCHAR*);
@@ -78,7 +84,10 @@ private:
 	void OutputShaderErrorMessage(ID3D10Blob*, HWND, WCHAR*);
 
 	// 셰이더에 매개변수를 설정하는 함수
-	bool SetShaderParameters(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2, XMMATRIX, ID3D11ShaderResourceView*);
+	bool SetShaderParameters(ID3D11DeviceContext*,
+		XMMATRIX, XMMATRIX, XMMATRIX,
+		ID3D11ShaderResourceView*, XMFLOAT2,
+		XMMATRIX, ID3D11ShaderResourceView*, float);
 	// 셰이더를 사용하여 렌더링하는 함수
 	void RenderShader(ID3D11DeviceContext*, int);
 

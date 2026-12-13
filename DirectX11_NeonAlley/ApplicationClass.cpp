@@ -144,9 +144,16 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	const char* tapName = !m_bloomUseChain ? ""
 		: m_bloomUseKaris ? (m_bloomUse13Tap ? " D13K" : " D4K")
 		: (m_bloomUse13Tap ? " D13" : " D4");
-	sprintf_s(m_bloomText, "Bloom %s %s%s S %.2f T %.2f",
+#if NEONALLEY_DEBUG_KEYS
+	sprintf_s(m_bloomText, "Bloom %s %s%s S %.2f T %.2f R %.2f",
 		m_bloomEnabled ? "ON " : "OFF", modeName, tapName,
+		m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength, m_bloomThreshold, m_reflectionStrength);
+#else
+	// 포트폴리오 화면: 바꿀 수 없는 모드 이름과 반사 세기는 빼고 표시
+	sprintf_s(m_bloomText, "Bloom %s S %.2f T %.2f",
+		m_bloomEnabled ? "ON " : "OFF",
 		m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength, m_bloomThreshold);
+#endif
 
 	m_BloomText = new TextClass;
 	result = m_BloomText->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(),
@@ -644,9 +651,16 @@ bool ApplicationClass::Frame(InputClass* Input)
 			: m_bloomUseKaris ? (m_bloomUse13Tap ? " D13K" : " D4K")
 			: (m_bloomUse13Tap ? " D13" : " D4");
 
-		sprintf_s(m_bloomText, "Bloom %s %s%s S %.2f T %.2f",
+#if NEONALLEY_DEBUG_KEYS
+		sprintf_s(m_bloomText, "Bloom %s %s%s S %.2f T %.2f R %.2f",
 			m_bloomEnabled ? "ON " : "OFF", modeName, tapName,
+			m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength, m_bloomThreshold, m_reflectionStrength);
+#else
+		// 포트폴리오 화면: 바꿀 수 없는 모드 이름과 반사 세기는 빼고 표시
+		sprintf_s(m_bloomText, "Bloom %s S %.2f T %.2f",
+			m_bloomEnabled ? "ON " : "OFF",
 			m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength, m_bloomThreshold);
+#endif
 
 		result = m_BloomText->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_bloomText,
 			10, 70, 0.4f, 1.0f, 1.0f);
@@ -682,7 +696,6 @@ bool ApplicationClass::Frame(InputClass* Input)
 		glassTranslation -= 1.0f;
 	}
 	
-	// Frame() 안, 반사 패스보다 앞
 	// 빛은 프레임마다 한 번만 보낸다 (#12). 반사 패스와 장면 패스가 같이 쓴다
 	result = m_TextureShader->SetLights(m_Direct3D->GetDeviceContext(), kAmbientNight, kLights, kLightCount);
 	if (!result)
@@ -712,21 +725,18 @@ bool ApplicationClass::RenderReflectionToTexture()
 	bool result;
 
 	// ① 목적지를 반사 텍스처로 + 지우기
-	//    → 778~779행에서 m_SceneRT 자리에 무엇을 넣으면 될까?
 	m_ReflectionRT->SetRenderTarget(ctx);
 	m_ReflectionRT->ClearRenderTarget(ctx, 0.0f, 0.0f, 0.0f, 1.0f);
 
 	// ② 반사 카메라 만들기 + 그 뷰 행렬 받기
-	//    → 우리 바닥 높이는? 인자는 몇 개 넘겨야 할까? (헤더엔 기본값이 없어)
+	//    바닥 윗면 y = 0. 기본값(= true)은 Cameraclass.cpp 정의에만 있고 헤더엔 없어서 인자 두 개를 다 넘긴다
 	m_Camera->RenderReflection(0.0f, true);                  // 계산: m_reflectionViewMatrix에 저장
 	m_Camera->GetReflectionViewMatrix(reflectionViewMatrix); // 꺼내기
 
-	// ③ 투영 행렬: 장면 패스와 같은 것 (791행)
+	// ③ 투영 행렬: 장면 패스와 같은 것 (바닥이 반사 텍스처를 읽을 때도 같은 투영을 써야 위치가 맞는다)
 	m_Direct3D->GetProjectionMatrix(projectionMatrix);
 
-	// ④ 장면 오브젝트를 그린다. 단, 바닥(0번)은 빼고
-	//    → 794~810행 반복문을 복사하되, viewMatrix 대신 무엇을?
-	//    → 범위 기반 for(:)는 "몇 번째인지"를 모른다. 0번을 어떻게 건너뛸까? (힌트 4)
+	// ④ 장면 오브젝트를 그린다. 0번(바닥)은 뺀다: 반사 카메라가 바닥 아래에서 보면 바닥 밑면이 화면을 가린다
 	// 장면 오브젝트를 하나씩 그리기
 	for (size_t i = 1; i < m_sceneObjects.size(); i++)
 	{
@@ -747,9 +757,7 @@ bool ApplicationClass::RenderReflectionToTexture()
 	}
 
 
-	// ⑤ 네온도 그린다
-	//    → 814~836행을 복사. 가산 블렌드 켜기 / m_Cube->Render 한 번 / 반복 / 블렌드 끄기
-	//    → 여기도 viewMatrix를 바꿔야 할 곳이 있어
+	// ⑤ 네온도 그린다 (뷰 행렬은 반사 뷰 행렬)
 	// ===== 네온: 같은 HDR 텍스처에, 깊이 버퍼 켠 상태로 (건물에 가려질 땐 가려지게) =====
 	// 가산 블렌드: 결과 = 네온 색 + 이미 그려진 벽 색. 마스크가 0인 곳은 벽 그대로 남는다
 	m_Direct3D->EnableAdditiveBlending();
@@ -765,7 +773,7 @@ bool ApplicationClass::RenderReflectionToTexture()
 		result = m_NeonShader->Render(m_Direct3D->GetDeviceContext(),
 			m_Cube->GetIndexCount(),
 			worldMatrix, reflectionViewMatrix, projectionMatrix,
-			neon.mask,                 // 텍스처 인자: 네온은 안 씀
+			neon.mask,                 // 네온 모양 마스크 (Neon.hlsl t0 maskTexture)
 			neon.color, neon.intensity);
 		if (!result)
 		{
@@ -846,6 +854,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	if (m_bloomThreshold < 0.0f) m_bloomThreshold = 0.0f;
 	if (m_bloomThreshold > 5.0f) m_bloomThreshold = 5.0f;
 
+#if NEONALLEY_DEBUG_KEYS
+	// ===== 실험용 키 (NEONALLEY_DEBUG_KEYS가 1일 때만. ApplicationClass.h 맨 위 참고) =====
 	// 5: 블러 횟수 0 → 1 → 2 → 3 → 4 → 0 (한 번 누를 때 한 칸. 누르고 있어도 한 칸만)
 	bool blurKey = Input->IsKeyDown(DIK_5);
 	if (blurKey && !m_prevBlurKey)
@@ -881,6 +891,14 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 		m_bloomTextDirty = true;   // 글자에 D13K 표시를 다시 만들기
 	}
 	m_prevKarisKey = karisKey;
+
+	// 9/0: 반사 세기 (누르고 있는 동안 계속 바뀜). 4-3에서 값을 정할 때만 쓴다
+	if (Input->IsKeyDown(DIK_9)) { m_reflectionStrength -= 0.01f; m_bloomTextDirty = true; }
+	if (Input->IsKeyDown(DIK_0)) { m_reflectionStrength += 0.01f; m_bloomTextDirty = true; }
+	// 범위 묶기: 0이면 반사 없음, 1을 넘으면 비친 빛이 비추는 빛보다 밝아진다
+	if (m_reflectionStrength < 0.0f) m_reflectionStrength = 0.0f;
+	if (m_reflectionStrength > 1.0f) m_reflectionStrength = 1.0f;
+#endif
 
 	// 5. 카메라에 적용
 	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
@@ -927,7 +945,8 @@ bool ApplicationClass::Render()
 				worldMatrix, viewMatrix, projectionMatrix,
 				m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling,
 				reflectionViewMatrix,
-				m_ReflectionRT->GetShaderResourceView());
+				m_ReflectionRT->GetShaderResourceView(),
+				m_reflectionStrength);   // 반사 세기 (Floor.hlsl PS b3)
 
 			// t1 풀기: 다음 프레임 반사 패스가 m_ReflectionRT를 렌더 타깃으로 쓸 때 SRV로 꽂혀 있으면 안 됨
 			ID3D11ShaderResourceView* nullSRV = nullptr;
@@ -962,7 +981,7 @@ bool ApplicationClass::Render()
 		result = m_NeonShader->Render(m_Direct3D->GetDeviceContext(),
 			m_Cube->GetIndexCount(),
 			worldMatrix, viewMatrix, projectionMatrix,
-			neon.mask,                 // 텍스처 인자: 네온은 안 씀
+			neon.mask,                 // 네온 모양 마스크 (Neon.hlsl t0 maskTexture)
 			neon.color, neon.intensity);
 		if (!result)
 		{
