@@ -47,7 +47,7 @@ bld/
 
 # 현재(.gitignore) 위치의 capture 폴더만 제외
 /captures/
-/NeonAlley_인수인계.md
+/docs/
 
 # Visual Studio 2017 auto generated files
 Generated\ Files/

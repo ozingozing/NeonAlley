@@ -164,6 +164,18 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     reflUV.x = input.reflectionPosition.x / input.reflectionPosition.w * 0.5f + 0.5f;
     reflUV.y = -input.reflectionPosition.y / input.reflectionPosition.w * 0.5f + 0.5f;
     
+    float2 p = input.maskUV * float2(60, 42) / 0.5f;
+    float2 local = frac(p) - 0.5f;
+    float d = length(local);
+    
+    float t = frac(rippleTime);
+    float r = t * 0.4f;
+    
+    float x = d - r;
+    float band = saturate(1 - abs(x) / 0.05f);
+    float h = sin(x * 60.0f) * band * (1 - t);
+    
+    return float4(h * 0.5f + 0.5f, h * 0.5f + 0.5f, h * 0.5f + 0.5f, 1);
     
     // 웅덩이 마스크: 흰색(1) = 웅덩이, 검정(0) = 마른 바닥. 타일링 전 UV 그대로 (물결보다 먼저 읽어야 아래에서 씀)
     float wet = puddleMask.Sample(ClampSampler, input.maskUV).r;
