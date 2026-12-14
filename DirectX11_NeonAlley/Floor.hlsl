@@ -84,20 +84,62 @@ cbuffer ReflectionBufferType : register(b3)
 };
 
 // 빗방울 고리 하나의 높이 (6주차)
-// d = 칸 중심까지 거리(칸 단위, 0.5 = 칸 경계), t = 고리 나이(1초 동안 0 → 1)
+// d = 고리 중심까지 거리(칸 단위, 칸 반폭 = 0.5), t = 고리 나이(1초 동안 0 → 1)
 // 높이 1번 + 기울기 2번(d ± e), 같은 계산을 여러 번 써서 함수로 뺐다
 float RainHeight(float d, float t)
 {
-    float r = t * 0.4f;     // 고리 반지름: 0 → 0.4칸(20cm). 칸 경계(0.5)에 닿아 잘리기 전에 멈춤
+    float r = t * 0.3f;     // 고리 반지름: 0 → 0.3칸 (0.7m 칸 21cm, 0.52m 칸 약 16cm). 중심 이동 0.15 + 반지름 0.3 + band 0.05 = 0.5 → 칸 경계에서 안 잘림
     float x = d - r;        // 이 점이 고리선에서 떨어진 거리 (+ 바깥, − 안쪽)
     
-    // 고리 근처만 남기는 모자(삼각형): 고리선 위 1, ±0.05칸(2.5cm)에서 0 → 끝이 끊기지 않음
+    // 고리 근처만 남기는 모자(삼각형): 고리선 위 1, ±0.05칸(0.7m 칸 3.5cm)에서 0 → 끝이 끊기지 않음
     float band = saturate(1 - abs(x) / 0.05f);
-    // 물결 높이: sin 주기 2π/60 ≈ 0.105칸(5.2cm)
+    // 물결 높이: sin 주기 2π/60 ≈ 0.105칸 (0.7m 칸 약 7.3cm)
     // (1 - t)로 퍼질수록 약해지고, t = 1에서 0이라 다음 고리로 넘어갈 때 끊기지 않음
     float h = sin(x * 60.0f) * band * (1 - t);
     
     return h;
+}
+
+// 해시: 칸 번호를 넣으면 항상 같은 0~1 값 (셰이더엔 난수 함수가 없음). 널리 쓰이는 한 줄 해시
+float Hash21(float2 c)
+{
+    return frac(sin(dot(c, float2(12.9898f, 78.233f))) * 43758.5453f);
+}
+
+// 해시 두 개짜리: dot의 섞는 상수를 두 벌로 써서 서로 다른 0~1 값 두 개 (고리 중심 x, y용)
+float2 Hash22(float2 c)
+{
+    float2 q = float2(dot(c, float2(127.1f, 311.7f)), dot(c, float2(269.5f, 183.3f)));
+    return frac(sin(q) * 43758.5453f);
+}
+
+// 빗방울 한 층: 바닥 좌표(미터)를 cellSize 칸으로 나눠 기울기 화살표(rain)를 돌려준다
+float2 RainLayer(float2 meters, float cellSize, float2 seed)
+{
+    float2 p = meters / cellSize;                // 미터 → 칸 번호 (이 층의 칸 크기)
+    float2 cell = floor(p) + seed; // seed: 층마다 다른 해시 값을 쓰려고 칸 번호를 밀어 둠
+    
+    float phase = rippleTime + Hash21(cell);    // 칸마다 시작을 밀어 둔 시간
+    float n = floor(phase);                     // 몇 번째 빗방울인지 (정수 부분)
+    float t = frac(phase);                      // 그 빗방울의 나이 (소수 부분, 1초 동안 0 → 1)
+    
+    // 고리 중심: 빗방울(n)마다 칸 안의 새 자리, x·y 각각 −0.15 ~ +0.15칸 → 같은 자리 1초 반복이 사라짐
+    // n에 정수가 아닌 작은 수를 곱해 섞음: 다른 칸 번호와 안 겹치고, sin 해시 입력도 작게 유지
+    float2 center = (Hash22(cell + n * float2(0.73f, 0.41f)) - 0.5f) * 0.3f;
+    float2 local = frac(p) - 0.5f - center; // 고리 중심 기준 좌표: frac로 0~1, −0.5로 칸 중심, −center로 고리 중심 = (0,0)
+    float d = length(local); // 고리 중심까지 거리
+    float2 dir = local / max(d, 0.0001f); // 고리 중심에서 바깥쪽 방향(길이 1). 정중앙에서 0으로 나누지 않게 max
+    
+    float h = RainHeight(d, t); // 높이 (지금은 안 씀. 6-1 디버그 출력용)
+    
+    // 기울기 = 아주 가까운 두 점(d ± e)의 높이 차 ÷ 거리 (e = 0.001칸, 1mm 미만)
+    // 반사를 옮기는 건 높이가 아니라 기울기 (꼭대기·바닥은 0, 비탈에서 최대 약 ±60)
+    float e = 0.001f;
+    float slope = (RainHeight(d + e, t) - RainHeight(d - e, t)) / (2.0f * e);
+    
+    // 빗방울마다 30% 확률로 쉼: 해시가 0.3보다 작으면 0, 아니면 1
+    float alive = step(0.3f, Hash21(cell + n * float2(0.29f, 0.87f)));
+    return dir * (slope / 60.0f) * alive;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -181,22 +223,10 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     reflUV.x = input.reflectionPosition.x / input.reflectionPosition.w * 0.5f + 0.5f;
     reflUV.y = -input.reflectionPosition.y / input.reflectionPosition.w * 0.5f + 0.5f;
     
-    // ── 빗방울 물결 (6주차): 바닥을 0.5m 칸으로 나눠, 칸마다 가운데서 동심원이 퍼진다 ──
-    float2 p = input.maskUV * float2(60, 42) / 0.5f;    // 바닥 60m × 42m(maskUV 0~1) → 0.5m 칸 번호
-    float2 local = frac(p) - 0.5f;                      // 칸 안 좌표: frac로 0~1, −0.5로 칸 중심 = (0,0)
-    float d = length(local);                            // 칸 중심까지 거리
-    float2 dir = local / max(d, 0.0001f);               // 칸 중심에서 바깥쪽 방향(길이 1). 정중앙에서 0으로 나누지 않게 max
-    
-    float t = frac(rippleTime);                         // 고리 나이: 1초마다 0 → 1 반복
-    float h = RainHeight(d, t);                         // 높이 (지금은 안 씀. 6-1 디버그 출력용)
-    
-    // 기울기 = 아주 가까운 두 점(d ± e)의 높이 차 ÷ 거리 (e = 0.001칸 = 0.5mm)
-    // 반사를 옮기는 건 높이가 아니라 기울기 (꼭대기·바닥은 0, 비탈에서 최대 약 ±60)
-    float e = 0.001f;
-    float slope = (RainHeight(d + e, t) - RainHeight(d - e, t)) / (2.0f * e);
-    
-    // 이 점이 어느 쪽으로 얼마나 기울었나 = 바깥쪽 방향 × 기울기. ÷60으로 가장 가파른 곳(고리선 위)이 1
-    float2 rain = dir * (slope / 60.0f);
+    // ── 빗방울 물결 (6주차): 칸마다 조금씩 다른 자리·시각에 동심원. 칸 크기가 다른 2층(0.7m, 0.52m)을 더해 격자를 숨긴다. 빗방울마다 30%는 쉼 ──
+    float2 m = input.maskUV * float2(60, 42);                 // 바닥 좌표(미터): 60m × 42m
+    float2 rain = RainLayer(m, 0.7f, float2(0, 0))
+            + RainLayer(m, 0.52f, float2(37.2f, 91.7f)); // 두 번째 층: 0.52m 칸(0.7과 나눠떨어지지 않게, 비율 약 0.74), 다른 해시. 더하기라 고리 하나의 세기는 그대로
     
     // 웅덩이 마스크: 흰색(1) = 웅덩이, 검정(0) = 마른 바닥. 타일링 전 UV 그대로. 아래 두 물결 모두 wet을 씀
     float wet = puddleMask.Sample(ClampSampler, input.maskUV).r;
