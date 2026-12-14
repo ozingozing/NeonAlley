@@ -21,6 +21,7 @@ SamplerState SampleType : register(s0);
 
 // 평면 반사 텍스처 및 샘플러 (경계면 왜곡 방지를 위해 Clamp 사용)
 Texture2D reflectionTexture : register(t1);
+Texture2D puddleMask : register(t2);
 SamplerState ClampSampler : register(s1);
 
 //////////////
@@ -41,6 +42,7 @@ struct PixelInputType
     float3 worldPos : TEXCOORD1;
     float3 normal : NORMAL;
     float4 reflectionPosition : TEXCOORD2;
+    float2 maskUV : TEXCOORD3;
 };
 
 // UV 타일링 버퍼 (16바이트 정렬 패딩 포함)
@@ -92,9 +94,10 @@ PixelInputType TextureVertexShader(VertexInputType input)
     output.position = mul(output.position, viewMatrix);
     output.position = mul(output.position, projectionMatrix);
 
+    output.maskUV = input.tex;
     // UV 타일링 적용
     output.tex = input.tex * uvTiling;
-
+    
     // 월드 공간 노멀 계산 (비균등 스케일 보정을 위해 정규화)
     output.normal = normalize(mul(input.normal, (float3x3) worldMatrix));
     
@@ -159,7 +162,12 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     
     // 반사광 샘플링 및 합성
     float3 reflection = reflectionTexture.Sample(ClampSampler, reflUV).rgb;
-    textureColor.rgb += reflection * reflectionStrength;
+    // 웅덩이 마스크: 흰색(1) = 웅덩이, 검정(0) = 마른 바닥. 바닥 전체에 한 번만 깔리도록 타일링 전 UV로 읽는다
+    float wet = puddleMask.Sample(ClampSampler, input.maskUV).r;
+    
+    // 마른 곳은 반사 없음(0), 웅덩이는 reflectionStrength(0.7, ApplicationClass.h)
+    float reflWeight = lerp(0.0f, reflectionStrength, wet);
+    textureColor.rgb += reflection * reflWeight;
     
     return textureColor;
 }

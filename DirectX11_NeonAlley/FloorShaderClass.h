@@ -74,7 +74,8 @@ public:
 		XMMATRIX, XMMATRIX, XMMATRIX,
 		ID3D11ShaderResourceView*,
 		XMFLOAT2,
-		XMMATRIX, ID3D11ShaderResourceView*, float);
+		XMMATRIX, ID3D11ShaderResourceView*,
+		ID3D11ShaderResourceView* ,float);
 private:
 	// 셰이더 파일을 초기화하는 함수
 	bool InitializeShader(ID3D11Device*, HWND, WCHAR*, WCHAR*);
@@ -87,7 +88,8 @@ private:
 	bool SetShaderParameters(ID3D11DeviceContext*,
 		XMMATRIX, XMMATRIX, XMMATRIX,
 		ID3D11ShaderResourceView*, XMFLOAT2,
-		XMMATRIX, ID3D11ShaderResourceView*, float);
+		XMMATRIX, ID3D11ShaderResourceView*,
+		ID3D11ShaderResourceView*, float);
 	// 셰이더를 사용하여 렌더링하는 함수
 	void RenderShader(ID3D11DeviceContext*, int);
 

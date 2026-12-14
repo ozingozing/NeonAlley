@@ -77,6 +77,7 @@ bool FloorShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount
 	XMFLOAT2 uvTiling,
 	XMMATRIX reflectionViewMatrix,
 	ID3D11ShaderResourceView* reflectionView,
+	ID3D11ShaderResourceView* puddleMask,
 	float reflectionStrength)
 {
 	bool result;
@@ -88,7 +89,9 @@ bool FloorShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount
 		viewMatrix,
 		projectionMatrix,
 		texture, uvTiling, reflectionViewMatrix,
-		reflectionView, reflectionStrength);
+		reflectionView,
+		puddleMask,
+		reflectionStrength);
 	if (!result)
 	{
 		return false;
@@ -406,6 +409,7 @@ bool FloorShaderClass::SetShaderParameters(
 	XMFLOAT2 uvTiling,
 	XMMATRIX reflectionViewMatrix,
 	ID3D11ShaderResourceView* reflectionView,
+	ID3D11ShaderResourceView* puddleMask,
 	float reflectionStrength)
 {
 	HRESULT result;
@@ -496,6 +500,8 @@ bool FloorShaderClass::SetShaderParameters(
 
 	// 반사 텍스처를 픽셀 셰이더 t1에 설정합니다. (Floor.hlsl의 reflectionTexture : register(t1))
 	deviceContext->PSSetShaderResources(1, 1, &reflectionView);
+
+	deviceContext->PSSetShaderResources(2, 1, &puddleMask);
 
 	return true;
 }

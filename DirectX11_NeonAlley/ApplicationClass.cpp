@@ -27,6 +27,7 @@ ApplicationClass::ApplicationClass()
 	m_bloomUpShader = 0;
 
 	m_ReflectionRT = 0;
+	m_puddleMask = 0;
 
 	m_ToneMapShader = 0;
 	m_NeonShader = 0;
@@ -244,6 +245,15 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+	strcpy_s(textureFilename1, "../Resource/puddle_mask.png");
+	m_puddleMask = new TextureClass;
+	result = m_puddleMask->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), textureFilename1);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the puddle texture object.", L"Error", MB_OK);
+		return false;
+	}
+
 	//                       위치(x, y, z)                    크기(절반값)                 Y회전  색      밝기
 	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 3.0f, -3.25f), XMFLOAT3(0.05f, 0.1f, 1.75f), 0.0f, kNeonPink,   4.0f, m_neonTubeTexture->GetTexture() });  // B: z -5 ~ -1.5
 	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 4.0f,  9.0f),  XMFLOAT3(0.05f, 0.1f, 2.0f),  0.0f, kNeonCyan,   4.0f, m_neonTubeTexture->GetTexture() });  // D: z 7 ~ 11
@@ -439,6 +449,13 @@ void ApplicationClass::Shutdown()
 		m_neonSignTexture->Shutdown();
 		delete m_neonSignTexture;
 		m_neonSignTexture = 0;
+	}
+
+	if (m_puddleMask)
+	{
+		m_puddleMask->Shutdown();
+		delete m_puddleMask;
+		m_puddleMask = 0;
 	}
 
 	if (m_neonTubeTexture)
@@ -946,6 +963,7 @@ bool ApplicationClass::Render()
 				m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling,
 				reflectionViewMatrix,
 				m_ReflectionRT->GetShaderResourceView(),
+				m_puddleMask->GetTexture(),
 				m_reflectionStrength);   // 반사 세기 (Floor.hlsl PS b3)
 
 			// t1 풀기: 다음 프레임 반사 패스가 m_ReflectionRT를 렌더 타깃으로 쓸 때 SRV로 꽂혀 있으면 안 됨
