@@ -28,6 +28,7 @@ ApplicationClass::ApplicationClass()
 
 	m_ReflectionRT = 0;
 	m_puddleMask = 0;
+	m_rippleNormal = 0;
 
 	m_ToneMapShader = 0;
 	m_NeonShader = 0;
@@ -254,6 +255,15 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+	strcpy_s(textureFilename1, "../Resource/water01.tga");
+	m_rippleNormal = new TextureClass;
+	result = m_rippleNormal->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), textureFilename1);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the ripple normal texture object.", L"Error", MB_OK);
+		return false;
+	}
+
 	//                       위치(x, y, z)                    크기(절반값)                 Y회전  색      밝기
 	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 3.0f, -3.25f), XMFLOAT3(0.05f, 0.1f, 1.75f), 0.0f, kNeonPink,   4.0f, m_neonTubeTexture->GetTexture() });  // B: z -5 ~ -1.5
 	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 4.0f,  9.0f),  XMFLOAT3(0.05f, 0.1f, 2.0f),  0.0f, kNeonCyan,   4.0f, m_neonTubeTexture->GetTexture() });  // D: z 7 ~ 11
@@ -451,6 +461,13 @@ void ApplicationClass::Shutdown()
 		m_neonSignTexture = 0;
 	}
 
+	if (m_rippleNormal)
+	{
+		m_rippleNormal->Shutdown();
+		delete m_rippleNormal;
+		m_rippleNormal = 0;
+	}
+
 	if (m_puddleMask)
 	{
 		m_puddleMask->Shutdown();
@@ -627,8 +644,6 @@ void ApplicationClass::Shutdown()
 
 bool ApplicationClass::Frame(InputClass* Input)
 {
-	static float rotation = 0.0f;
-	static float glassTranslation = 0.0f;
 	const float moveSpeed = 0.05f;
 	bool result;
 
@@ -639,6 +654,9 @@ bool ApplicationClass::Frame(InputClass* Input)
 	}
 
 	UpdateCamera(Input);
+
+	// 지난 프레임 이후 흐른 시간(초)을 잰다. 아래 m_Timer->GetTime()이 이 값을 돌려준다
+	m_Timer->Frame();
 
 	// 매 프레임 한 번씩 센다. 1초가 지나면 FpsClass가 그 개수를 FPS로 확정한다
 	m_Fps->Frame();
@@ -700,18 +718,9 @@ bool ApplicationClass::Frame(InputClass* Input)
 		m_lastExposure = m_exposure;
 	}
 
-	// Update the rotation variable each frame.
-	rotation -= 0.0174532925f * 0.25f;
-	if (rotation < 0.0f)
-	{
-		rotation += 360.0f;
-	}
-
-	glassTranslation += 0.002f;
-	if (glassTranslation > 1.0f)
-	{
-		glassTranslation -= 1.0f;
-	}
+	// 물결 시간: 지난 프레임 이후 흐른 초를 더한다 (FPS와 상관없는 속도). float 정밀도를 위해 1000초마다 되돌림
+	m_rippleTime += m_Timer->GetTime();
+	if (m_rippleTime > 1000.f) m_rippleTime -= 1000;
 	
 	// 빛은 프레임마다 한 번만 보낸다 (#12). 반사 패스와 장면 패스가 같이 쓴다
 	result = m_TextureShader->SetLights(m_Direct3D->GetDeviceContext(), kAmbientNight, kLights, kLightCount);
@@ -964,6 +973,8 @@ bool ApplicationClass::Render()
 				reflectionViewMatrix,
 				m_ReflectionRT->GetShaderResourceView(),
 				m_puddleMask->GetTexture(),
+				m_rippleNormal->GetTexture(),
+				m_rippleTime, m_rippleScale,
 				m_reflectionStrength);   // 반사 세기 (Floor.hlsl PS b3)
 
 			// t1 풀기: 다음 프레임 반사 패스가 m_ReflectionRT를 렌더 타깃으로 쓸 때 SRV로 꽂혀 있으면 안 됨

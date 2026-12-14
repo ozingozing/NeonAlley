@@ -56,7 +56,9 @@ private:
 	{
 		XMMATRIX reflectionViewMatrix;   // 0~63
 		float    reflectionStrength;     // 64~67
-		XMFLOAT3 padding;                // 68~79 (16바이트 배수 맞추기)
+		float rippleTime;               // 68~71 물결 경과 시간(초)
+		float rippleScale;              // 72~75 반사 UV를 미는 세기
+		float padding;                  // 76~79 (16바이트 배수 맞추기)
 	};
 
 public:
@@ -75,7 +77,11 @@ public:
 		ID3D11ShaderResourceView*,
 		XMFLOAT2,
 		XMMATRIX, ID3D11ShaderResourceView*,
-		ID3D11ShaderResourceView* ,float);
+		ID3D11ShaderResourceView* ,
+		ID3D11ShaderResourceView*,
+		float,
+		float,
+		float);
 private:
 	// 셰이더 파일을 초기화하는 함수
 	bool InitializeShader(ID3D11Device*, HWND, WCHAR*, WCHAR*);
@@ -89,7 +95,11 @@ private:
 		XMMATRIX, XMMATRIX, XMMATRIX,
 		ID3D11ShaderResourceView*, XMFLOAT2,
 		XMMATRIX, ID3D11ShaderResourceView*,
-		ID3D11ShaderResourceView*, float);
+		ID3D11ShaderResourceView*,
+		ID3D11ShaderResourceView*,
+		float,
+		float, 
+		float);
 	// 셰이더를 사용하여 렌더링하는 함수
 	void RenderShader(ID3D11DeviceContext*, int);
 

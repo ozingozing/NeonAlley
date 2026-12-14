@@ -78,6 +78,8 @@ bool FloorShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount
 	XMMATRIX reflectionViewMatrix,
 	ID3D11ShaderResourceView* reflectionView,
 	ID3D11ShaderResourceView* puddleMask,
+	ID3D11ShaderResourceView* rippleNormal,
+	float rippleTime, float rippleScale,
 	float reflectionStrength)
 {
 	bool result;
@@ -91,6 +93,8 @@ bool FloorShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount
 		texture, uvTiling, reflectionViewMatrix,
 		reflectionView,
 		puddleMask,
+		rippleNormal,
+		rippleTime, rippleScale,
 		reflectionStrength);
 	if (!result)
 	{
@@ -250,7 +254,7 @@ bool FloorShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* 
 		return false;
 	}
 
-	// 반사 상수 버퍼 (Floor.hlsl의 cbuffer ReflectionBufferType : register(b3)). 반사 뷰 행렬 64 + 세기 4 + 패딩 12 = 80바이트
+	// 반사 상수 버퍼 (Floor.hlsl의 cbuffer ReflectionBufferType : register(b3)). 반사 뷰 행렬 64 + 세기 4 + 물결 시간 4 + 물결 세기 4 + 패딩 4 = 80바이트
 	reflectionBufferDesc.Usage = D3D11_USAGE_DYNAMIC;
 	reflectionBufferDesc.ByteWidth = sizeof(ReflectionBufferType);
 	reflectionBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
@@ -410,6 +414,8 @@ bool FloorShaderClass::SetShaderParameters(
 	XMMATRIX reflectionViewMatrix,
 	ID3D11ShaderResourceView* reflectionView,
 	ID3D11ShaderResourceView* puddleMask,
+	ID3D11ShaderResourceView* rippleNormal,
+	float rippleTime, float rippleScale,
 	float reflectionStrength)
 {
 	HRESULT result;
@@ -475,6 +481,10 @@ bool FloorShaderClass::SetShaderParameters(
 
 	// 반사세기를 넣어준다
 	reflectDataPtr->reflectionStrength = reflectionStrength;
+	// 일렁임 시간
+	reflectDataPtr->rippleTime = rippleTime;
+	// 일렁임 크기
+	reflectDataPtr->rippleScale = rippleScale;
 
 	// 반사 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_reflectionBuffer, 0);
@@ -502,6 +512,9 @@ bool FloorShaderClass::SetShaderParameters(
 	deviceContext->PSSetShaderResources(1, 1, &reflectionView);
 
 	deviceContext->PSSetShaderResources(2, 1, &puddleMask);
+
+	// 물결 노멀맵을 픽셀 셰이더 t3에 설정합니다. (Floor.hlsl의 rippleNormal : register(t3), Wrap 샘플러 s0로 읽음)
+	deviceContext->PSSetShaderResources(3, 1, &rippleNormal);
 
 	return true;
 }

@@ -168,6 +168,9 @@ private:
 	RenderTextureClass* m_ReflectionRT;
 	float m_reflectionStrength = 0.7;   // 웅덩이(puddle_mask 흰색)에 더하는 반사의 세기, 마른 곳은 0 (Floor.hlsl b3 reflectionStrength). 9/0 키는 NEONALLEY_DEBUG_KEYS가 1일 때만
 	TextureClass* m_puddleMask;
+	TextureClass* m_rippleNormal;
+	float m_rippleTime = 0;
+	float m_rippleScale = 0.03f;
 
 	/////// 텍스트 렌더링용 객체들 ///////
 	FontShaderClass* m_FontShader;

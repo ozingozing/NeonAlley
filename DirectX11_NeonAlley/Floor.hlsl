@@ -22,6 +22,8 @@ SamplerState SampleType : register(s0);
 // 평면 반사 텍스처 및 샘플러 (경계면 왜곡 방지를 위해 Clamp 사용)
 Texture2D reflectionTexture : register(t1);
 Texture2D puddleMask : register(t2);
+Texture2D rippleNormal : register(t3);
+
 SamplerState ClampSampler : register(s1);
 
 //////////////
@@ -76,7 +78,9 @@ cbuffer ReflectionBufferType : register(b3)
 {
     matrix reflectionViewMatrix;
     float reflectionStrength;
-    float3 padding;
+    float rippleTime; // 오프셋 68: 경과 시간(초)
+    float rippleScale; // 오프셋 72: 반사 UV를 미는 세기
+    float padding; // 오프셋 76
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -160,10 +164,21 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     reflUV.x = input.reflectionPosition.x / input.reflectionPosition.w * 0.5f + 0.5f;
     reflUV.y = -input.reflectionPosition.y / input.reflectionPosition.w * 0.5f + 0.5f;
     
-    // 반사광 샘플링 및 합성
-    float3 reflection = reflectionTexture.Sample(ClampSampler, reflUV).rgb;
-    // 웅덩이 마스크: 흰색(1) = 웅덩이, 검정(0) = 마른 바닥. 바닥 전체에 한 번만 깔리도록 타일링 전 UV로 읽는다
+    
+    // 웅덩이 마스크: 흰색(1) = 웅덩이, 검정(0) = 마른 바닥. 타일링 전 UV 그대로 (물결보다 먼저 읽어야 아래에서 씀)
     float wet = puddleMask.Sample(ClampSampler, input.maskUV).r;
+    
+    // 물결: 같은 노멀맵을 크기·방향이 다른 두 장으로 읽어 평균 → 한쪽으로 흐르지 않고 제자리에서 일렁임
+    // 반복돼야 하므로 Wrap 샘플러(SampleType, s0)
+    float3 rippleA = rippleNormal.Sample(SampleType, input.maskUV * 20.0f + rippleTime * float2(0.03f, 0.02f)).xyz * 2.0f - 1.0f;
+    float3 rippleB = rippleNormal.Sample(SampleType, input.maskUV * 33.0f + rippleTime * float2(-0.02f, 0.035f)).xyz * 2.0f - 1.0f;
+    float3 ripple = (rippleA + rippleB) * 0.5f;
+    
+    // 반사 UV를 물결 기울기만큼 민다. 웅덩이에서만 (wet), 세기는 rippleScale
+    reflUV += ripple.xy * rippleScale * wet;
+    
+    // 물결만큼 민 UV로 반사 읽기
+    float3 reflection = reflectionTexture.Sample(ClampSampler, reflUV).rgb;
     
     // 마른 곳은 반사 없음(0), 웅덩이는 reflectionStrength(0.7, ApplicationClass.h)
     float reflWeight = lerp(0.0f, reflectionStrength, wet);
