@@ -83,6 +83,23 @@ cbuffer ReflectionBufferType : register(b3)
     float padding; // 오프셋 76
 };
 
+// 빗방울 고리 하나의 높이 (6주차)
+// d = 칸 중심까지 거리(칸 단위, 0.5 = 칸 경계), t = 고리 나이(1초 동안 0 → 1)
+// 높이 1번 + 기울기 2번(d ± e), 같은 계산을 여러 번 써서 함수로 뺐다
+float RainHeight(float d, float t)
+{
+    float r = t * 0.4f;     // 고리 반지름: 0 → 0.4칸(20cm). 칸 경계(0.5)에 닿아 잘리기 전에 멈춤
+    float x = d - r;        // 이 점이 고리선에서 떨어진 거리 (+ 바깥, − 안쪽)
+    
+    // 고리 근처만 남기는 모자(삼각형): 고리선 위 1, ±0.05칸(2.5cm)에서 0 → 끝이 끊기지 않음
+    float band = saturate(1 - abs(x) / 0.05f);
+    // 물결 높이: sin 주기 2π/60 ≈ 0.105칸(5.2cm)
+    // (1 - t)로 퍼질수록 약해지고, t = 1에서 0이라 다음 고리로 넘어갈 때 끊기지 않음
+    float h = sin(x * 60.0f) * band * (1 - t);
+    
+    return h;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // 정점 셰이더 (Vertex Shader)
 ////////////////////////////////////////////////////////////////////////////////
@@ -164,32 +181,38 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     reflUV.x = input.reflectionPosition.x / input.reflectionPosition.w * 0.5f + 0.5f;
     reflUV.y = -input.reflectionPosition.y / input.reflectionPosition.w * 0.5f + 0.5f;
     
-    float2 p = input.maskUV * float2(60, 42) / 0.5f;
-    float2 local = frac(p) - 0.5f;
-    float d = length(local);
+    // ── 빗방울 물결 (6주차): 바닥을 0.5m 칸으로 나눠, 칸마다 가운데서 동심원이 퍼진다 ──
+    float2 p = input.maskUV * float2(60, 42) / 0.5f;    // 바닥 60m × 42m(maskUV 0~1) → 0.5m 칸 번호
+    float2 local = frac(p) - 0.5f;                      // 칸 안 좌표: frac로 0~1, −0.5로 칸 중심 = (0,0)
+    float d = length(local);                            // 칸 중심까지 거리
+    float2 dir = local / max(d, 0.0001f);               // 칸 중심에서 바깥쪽 방향(길이 1). 정중앙에서 0으로 나누지 않게 max
     
-    float t = frac(rippleTime);
-    float r = t * 0.4f;
+    float t = frac(rippleTime);                         // 고리 나이: 1초마다 0 → 1 반복
+    float h = RainHeight(d, t);                         // 높이 (지금은 안 씀. 6-1 디버그 출력용)
     
-    float x = d - r;
-    float band = saturate(1 - abs(x) / 0.05f);
-    float h = sin(x * 60.0f) * band * (1 - t);
+    // 기울기 = 아주 가까운 두 점(d ± e)의 높이 차 ÷ 거리 (e = 0.001칸 = 0.5mm)
+    // 반사를 옮기는 건 높이가 아니라 기울기 (꼭대기·바닥은 0, 비탈에서 최대 약 ±60)
+    float e = 0.001f;
+    float slope = (RainHeight(d + e, t) - RainHeight(d - e, t)) / (2.0f * e);
     
-    return float4(h * 0.5f + 0.5f, h * 0.5f + 0.5f, h * 0.5f + 0.5f, 1);
+    // 이 점이 어느 쪽으로 얼마나 기울었나 = 바깥쪽 방향 × 기울기. ÷60으로 가장 가파른 곳(고리선 위)이 1
+    float2 rain = dir * (slope / 60.0f);
     
-    // 웅덩이 마스크: 흰색(1) = 웅덩이, 검정(0) = 마른 바닥. 타일링 전 UV 그대로 (물결보다 먼저 읽어야 아래에서 씀)
+    // 웅덩이 마스크: 흰색(1) = 웅덩이, 검정(0) = 마른 바닥. 타일링 전 UV 그대로. 아래 두 물결 모두 wet을 씀
     float wet = puddleMask.Sample(ClampSampler, input.maskUV).r;
     
-    // 물결: 같은 노멀맵을 크기·방향이 다른 두 장으로 읽어 평균 → 한쪽으로 흐르지 않고 제자리에서 일렁임
+    // 바람 물결 (5주차): 같은 노멀맵을 크기·방향이 다른 두 장으로 읽어 평균 → 한쪽으로 흐르지 않고 제자리에서 일렁임
     // 반복돼야 하므로 Wrap 샘플러(SampleType, s0)
     float3 rippleA = rippleNormal.Sample(SampleType, input.maskUV * 20.0f + rippleTime * float2(0.03f, 0.02f)).xyz * 2.0f - 1.0f;
     float3 rippleB = rippleNormal.Sample(SampleType, input.maskUV * 33.0f + rippleTime * float2(-0.02f, 0.035f)).xyz * 2.0f - 1.0f;
     float3 ripple = (rippleA + rippleB) * 0.5f;
     
-    // 반사 UV를 물결 기울기만큼 민다. 웅덩이에서만 (wet), 세기는 rippleScale
+    // 반사 UV를 물결 기울기만큼 민다. 웅덩이에서만(wet). 바람 물결 세기 = rippleScale(0.03)
     reflUV += ripple.xy * rippleScale * wet;
-    
-    // 물결만큼 민 UV로 반사 읽기
+    // 빗방울 물결: 기울기 방향으로 민다. 세기 0.03 (실험: 0.015는 거의 안 보이고 0.05는 격자가 눈에 띔 → 중간값으로 결정)
+    // ⚠ dir은 바닥 기준 방향, reflUV는 화면 기준이라 원근 때문에 방향이 정확히 같지는 않음 (5주차 노멀맵 물결과 같은 근사)
+    reflUV += rain * 0.03f * wet;
+    // 두 물결만큼 민 UV로 반사 읽기 (반드시 UV를 민 다음에 읽어야 물결이 반영됨)
     float3 reflection = reflectionTexture.Sample(ClampSampler, reflUV).rgb;
     
     // 마른 곳은 반사 없음(0), 웅덩이는 reflectionStrength(0.7, ApplicationClass.h)
