@@ -156,6 +156,9 @@
     <ClCompile Include="FloorShaderClass.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
+    <ClCompile Include="RainShaderClass.cpp">
+      <Filter>소스 파일</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Systemclass.h">
@@ -296,6 +299,9 @@
     <ClInclude Include="FloorShaderClass.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
+    <ClInclude Include="RainShaderClass.h">
+      <Filter>헤더 파일</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Color.hlsl">
@@ -362,6 +368,9 @@
       <Filter>HLSL</Filter>
     </FxCompile>
     <FxCompile Include="Floor.hlsl">
+      <Filter>HLSL</Filter>
+    </FxCompile>
+    <FxCompile Include="Rain.hlsl">
       <Filter>HLSL</Filter>
     </FxCompile>
   </ItemGroup>

@@ -6,15 +6,34 @@
 
 ApplicationClass::ApplicationClass()
 {
+	// 기본
 	m_Direct3D = 0;
 	m_Camera = 0;
-	m_Cube = 0;
 	m_Timer = 0;
 
-	m_FloorShader = 0;
-	m_TextureShader = 0;
-
+	// HDR · 톤매핑 · 노출
 	m_SceneRT = 0;
+	m_ToneMapShader = 0;
+	m_exposure = 1.0f;
+	m_lastExposure = -1.0f;
+
+	// 장면
+	m_TextureShader = 0;
+	m_Cube = 0;
+
+	// 네온
+	m_NeonShader = 0;
+	m_neonTubeTexture = 0;
+	m_neonSignTexture = 0;
+
+	// 반사 · 젖은 바닥
+	m_FloorShader = 0;
+	m_ReflectionRT = 0;
+	m_puddleMask = 0;
+	m_rippleNormal = 0;
+
+	// 블룸
+	m_BrightPassShader = 0;
 	m_BrightRT = 0;
 	m_BlurRT_A = 0;
 	m_BlurRT_B = 0;
@@ -26,24 +45,16 @@ ApplicationClass::ApplicationClass()
 	m_bloomDownShaderKaris = 0;
 	m_bloomUpShader = 0;
 
-	m_ReflectionRT = 0;
-	m_puddleMask = 0;
-	m_rippleNormal = 0;
+	// 비
+	m_RainShader = 0;
+	m_RainQuad = 0;
 
-	m_ToneMapShader = 0;
-	m_NeonShader = 0;
+	// 텍스트 UI
 	m_FontShader = 0;
-	m_BrightPassShader = 0;
-
 	m_Font = 0;
 	m_Text = 0;
 	m_FpsText = 0;
 	m_BloomText = 0;
-	m_neonTubeTexture = 0;
-	m_neonSignTexture = 0;
-
-	m_exposure = 1.0f;
-	m_lastExposure = -1.0f;
 	m_lastFps = -1;     // FPS는 0 이상이라 -1이면 첫 프레임에 무조건 갱신된다
 }
 
@@ -67,6 +78,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	bool result;
 
 
+	// ============== 기본: Direct3D, 카메라 ==============
 	// Create and initialize the Direct3D object.
 	m_Direct3D = new D3DClass;
 
@@ -95,6 +107,8 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	m_yaw = 0.0f;     // +z 방향(골목 안쪽)을 바라봄
 	m_pitch = 0.0f;
 
+
+	// ============== 텍스트 UI: 폰트, 노출·FPS·블룸 글자 ==============
 	// Create and initialize the font shader object.
 	m_FontShader = new FontShaderClass;
 
@@ -114,7 +128,6 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
-
 	sprintf_s(m_exposureText, "Exposure: %.2f", m_exposure);
 	m_Text = new TextClass;
 	result = m_Text->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(),
@@ -124,7 +137,6 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		MessageBox(hwnd, L"Could not initialize the text object.", L"Error", MB_OK);
 		return false;
 	}
-
 
 	sprintf_s(m_fpsText, "FPS: 0");   // 처음 1초는 아직 셀 게 없으니까 0
 	m_FpsText = new TextClass;
@@ -166,6 +178,28 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+
+	// ============== HDR · 톤매핑 ==============
+	// 장면을 그릴 HDR 텍스처 (화면 크기). 1을 넘는 값을 그대로 담는다
+	m_SceneRT = new RenderTextureClass;
+	result = m_SceneRT->Initialize(m_Direct3D->GetDevice(), screenWidth, screenHeight, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the scene HDR render texture (800x600).", L"Error", MB_OK);
+		return false;
+	}
+
+	// Create and initialize the tone map shader object.
+	m_ToneMapShader = new ToneMapShaderClass;
+	result = m_ToneMapShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the tone map shader object.", L"Error", MB_OK);
+		return false;
+	}
+
+
+	// ============== 장면: 건물·바닥 모델과 배치 ==============
 	// Create and initialize the texture shader object.
 	m_TextureShader = new TextureShaderClass;
 
@@ -173,15 +207,6 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the texture shader object.", L"Error", MB_OK);
-		return false;
-	}
-
-	m_FloorShader = new FloorShaderClass;
-
-	result = m_FloorShader->Initialize(m_Direct3D->GetDevice(), hwnd);
-	if (!result)
-	{
-		MessageBox(hwnd, L"Could not initialize the floor shader object.", L"Error", MB_OK);
 		return false;
 	}
 
@@ -226,6 +251,16 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.1f,  0.6f,    1.0f),  XMFLOAT3(0.6f,  0.6f,  0.6f),  40.0f, XMFLOAT2(0.6f,  0.6f) });
 	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.1f,  1.5f,    0.9f),  XMFLOAT3(0.3f,  0.3f,  0.3f),  25.0f, XMFLOAT2(0.3f,  0.3f) });
 
+
+	// ============== 네온: 셰이더, 마스크 텍스처, 네온 배치 ==============
+	m_NeonShader = new NeonShaderClass;
+	result = m_NeonShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the neon shader object.", L"Error", MB_OK);
+		return false;
+	}
+
 	// ===== 네온 =====
 	// Create and initialize the neon tube texture object.
 	strcpy_s(textureFilename1, "../Resource/neon_tube.tga");
@@ -243,6 +278,34 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the neon sign texture object.", L"Error", MB_OK);
+		return false;
+	}
+
+	//                       위치(x, y, z)                    크기(절반값)                 Y회전  색      밝기
+	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 3.0f, -3.25f), XMFLOAT3(0.05f, 0.1f, 1.75f), 0.0f, kNeonPink,   4.0f, m_neonTubeTexture->GetTexture() });  // B: z -5 ~ -1.5
+	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 4.0f,  9.0f),  XMFLOAT3(0.05f, 0.1f, 2.0f),  0.0f, kNeonCyan,   4.0f, m_neonTubeTexture->GetTexture() });  // D: z 7 ~ 11
+	m_neonObjects.push_back({ XMFLOAT3(2.9f, 3.5f, -8.0f),  XMFLOAT3(0.05f, 0.1f, 3.0f),  0.0f, kNeonCyan,   4.0f, m_neonTubeTexture->GetTexture() });  // E: z -11 ~ -5
+	m_neonObjects.push_back({ XMFLOAT3(2.9f, 5.0f,  7.5f),  XMFLOAT3(0.05f, 0.1f, 3.5f),  0.0f, kNeonPink,   4.0f, m_neonTubeTexture->GetTexture() });  // G: z 4 ~ 11
+	// F 간판: 벽(x = 3)에서 골목 쪽으로 튀어나온 판. x 1.8 ~ 3.0, y 2.6 ~ 3.8, 두께 0.1 (z 절반 0.05)
+	m_neonObjects.push_back({ XMFLOAT3(2.4f, 3.2f, -1.5f),  XMFLOAT3(0.6f,  0.6f, 0.05f), 0.0f, kNeonOrange, 4.0f, m_neonSignTexture->GetTexture() });  // F
+
+
+	// ============== 반사 · 젖은 바닥: FloorShader, 반사 텍스처, 웅덩이 마스크, 물결 노멀맵 ==============
+	m_FloorShader = new FloorShaderClass;
+
+	result = m_FloorShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the floor shader object.", L"Error", MB_OK);
+		return false;
+	}
+
+	// ===== 물웅덩이 반사용 텍스처: HDR (800x600) =====
+	m_ReflectionRT = new RenderTextureClass;
+	result = m_ReflectionRT->Initialize(m_Direct3D->GetDevice(), screenWidth, screenHeight, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the reflection render texture (800x600).", L"Error", MB_OK);
 		return false;
 	}
 
@@ -264,20 +327,13 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
-	//                       위치(x, y, z)                    크기(절반값)                 Y회전  색      밝기
-	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 3.0f, -3.25f), XMFLOAT3(0.05f, 0.1f, 1.75f), 0.0f, kNeonPink,   4.0f, m_neonTubeTexture->GetTexture() });  // B: z -5 ~ -1.5
-	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 4.0f,  9.0f),  XMFLOAT3(0.05f, 0.1f, 2.0f),  0.0f, kNeonCyan,   4.0f, m_neonTubeTexture->GetTexture() });  // D: z 7 ~ 11
-	m_neonObjects.push_back({ XMFLOAT3(2.9f, 3.5f, -8.0f),  XMFLOAT3(0.05f, 0.1f, 3.0f),  0.0f, kNeonCyan,   4.0f, m_neonTubeTexture->GetTexture() });  // E: z -11 ~ -5
-	m_neonObjects.push_back({ XMFLOAT3(2.9f, 5.0f,  7.5f),  XMFLOAT3(0.05f, 0.1f, 3.5f),  0.0f, kNeonPink,   4.0f, m_neonTubeTexture->GetTexture() });  // G: z 4 ~ 11
-	// F 간판: 벽(x = 3)에서 골목 쪽으로 튀어나온 판. x 1.8 ~ 3.0, y 2.6 ~ 3.8, 두께 0.1 (z 절반 0.05)
-	m_neonObjects.push_back({ XMFLOAT3(2.4f, 3.2f, -1.5f),  XMFLOAT3(0.6f,  0.6f, 0.05f), 0.0f, kNeonOrange, 4.0f, m_neonSignTexture->GetTexture() });  // F
 
-	// 장면을 그릴 HDR 텍스처 (화면 크기). 1을 넘는 값을 그대로 담는다
-	m_SceneRT = new RenderTextureClass;
-	result = m_SceneRT->Initialize(m_Direct3D->GetDevice(), screenWidth, screenHeight, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
+	// ============== 블룸: 브라이트 패스, 다운/업 체인, 가우시안 블러 ==============
+	m_BrightPassShader = new BrightPassShaderClass;
+	result = m_BrightPassShader->Initialize(m_Direct3D->GetDevice(), hwnd);
 	if (!result)
 	{
-		MessageBox(hwnd, L"Could not initialize the scene HDR render texture (800x600).", L"Error", MB_OK);
+		MessageBox(hwnd, L"Could not initialize the bright shader object.", L"Error", MB_OK);
 		return false;
 	}
 
@@ -288,15 +344,6 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the bright render texture (400x300).", L"Error", MB_OK);
-		return false;
-	}
-
-	// ===== 물웅덩이 반사용 텍스처: HDR (800x600) =====
-	m_ReflectionRT = new RenderTextureClass;
-	result = m_ReflectionRT->Initialize(m_Direct3D->GetDevice(), screenWidth, screenHeight, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
-	if (!result)
-	{
-		MessageBox(hwnd, L"Could not initialize the reflection render texture (800x600).", L"Error", MB_OK);
 		return false;
 	}
 
@@ -382,31 +429,30 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
-	// Create and initialize the tone map shader object.
-	m_ToneMapShader = new ToneMapShaderClass;
-	result = m_ToneMapShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+
+	// ============== 비: 빗줄기 셰이더, 사각형 모델 ==============
+	m_RainShader = new RainShaderClass;
+	result = m_RainShader->Initialize(m_Direct3D->GetDevice(), hwnd);
 	if (!result)
 	{
-		MessageBox(hwnd, L"Could not initialize the tone map shader object.", L"Error", MB_OK);
+		MessageBox(hwnd, L"Could not initialize the rain shader object.", L"Error", MB_OK);
 		return false;
 	}
 
-	m_NeonShader = new NeonShaderClass;
-	result = m_NeonShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	// 빗줄기 모델: square.txt = 2×2 사각형(x, y −1~+1), 노멀 (0,0,−1) → −Z를 봄. 텍스처는 7-5에서 가장자리용으로 쓸 수도 있어 미리 넣음
+	strcpy_s(modelFilename, "../Resource/square.txt");
+	strcpy_s(textureFilename1, "../Resource/neon_tube.tga");
+
+	m_RainQuad = new ModelClass;
+	result = m_RainQuad->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), modelFilename, textureFilename1);
 	if (!result)
 	{
-		MessageBox(hwnd, L"Could not initialize the neon shader object.", L"Error", MB_OK);
+		MessageBox(hwnd, L"Could not initialize the quad model object.", L"Error", MB_OK);
 		return false;
 	}
 
-	m_BrightPassShader = new BrightPassShaderClass;
-	result = m_BrightPassShader->Initialize(m_Direct3D->GetDevice(), hwnd);
-	if (!result)
-	{
-		MessageBox(hwnd, L"Could not initialize the bright shader object.", L"Error", MB_OK);
-		return false;
-	}
 
+	// ============== 시간: 타이머, FPS (Frame 첫 경과 시간이 짧도록 맨 마지막에 시작) ==============
 	// Create and initialize the timer object.
 	m_Timer = new TimerClass;
 	m_Timer->Initialize();
@@ -420,6 +466,9 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 
 void ApplicationClass::Shutdown()
 {
+	// Initialize와 반대 순서로 해제한다 (나중에 만든 것부터)
+
+	// ============== 시간 ==============
 	if (m_Fps)
 	{
 		delete m_Fps;
@@ -433,55 +482,24 @@ void ApplicationClass::Shutdown()
 		m_Timer = 0;
 	}
 
-	if (m_BrightPassShader)
+
+	// ============== 비 ==============
+	if (m_RainQuad)
 	{
-		m_BrightPassShader->Shutdown();
-		delete m_BrightPassShader;
-		m_BrightPassShader = 0;
+		m_RainQuad->Shutdown();
+		delete m_RainQuad;
+		m_RainQuad = 0;
 	}
 
-	if (m_NeonShader)
+	if (m_RainShader)
 	{
-		m_NeonShader->Shutdown();
-		delete m_NeonShader;
-		m_NeonShader = 0;
+		m_RainShader->Shutdown();
+		delete m_RainShader;
+		m_RainShader = 0;
 	}
 
-	if (m_ToneMapShader)
-	{
-		m_ToneMapShader->Shutdown();
-		delete m_ToneMapShader;
-		m_ToneMapShader = 0;
-	}
 
-	if (m_neonSignTexture)
-	{
-		m_neonSignTexture->Shutdown();
-		delete m_neonSignTexture;
-		m_neonSignTexture = 0;
-	}
-
-	if (m_rippleNormal)
-	{
-		m_rippleNormal->Shutdown();
-		delete m_rippleNormal;
-		m_rippleNormal = 0;
-	}
-
-	if (m_puddleMask)
-	{
-		m_puddleMask->Shutdown();
-		delete m_puddleMask;
-		m_puddleMask = 0;
-	}
-
-	if (m_neonTubeTexture)
-	{
-		m_neonTubeTexture->Shutdown();
-		delete m_neonTubeTexture;
-		m_neonTubeTexture = 0;
-	}
-
+	// ============== 블룸 ==============
 	if (m_BlurShader)
 	{
 		m_BlurShader->Shutdown();
@@ -540,13 +558,6 @@ void ApplicationClass::Shutdown()
 			m_bloomMips[i] = 0;
 		}
 	}
-	
-	if (m_ReflectionRT)
-	{
-		m_ReflectionRT->Shutdown();
-		delete m_ReflectionRT;
-		m_ReflectionRT = 0;
-	}
 
 	if (m_BrightRT)
 	{
@@ -555,26 +566,34 @@ void ApplicationClass::Shutdown()
 		m_BrightRT = 0;
 	}
 
-	if (m_SceneRT)
+	if (m_BrightPassShader)
 	{
-		m_SceneRT->Shutdown();
-		delete m_SceneRT;
-		m_SceneRT = 0;
+		m_BrightPassShader->Shutdown();
+		delete m_BrightPassShader;
+		m_BrightPassShader = 0;
 	}
 
-	// Release the cube model object.
-	if (m_Cube)
+
+	// ============== 반사 · 젖은 바닥 ==============
+	if (m_rippleNormal)
 	{
-		m_Cube->Shutdown();
-		delete m_Cube;
-		m_Cube = 0;
+		m_rippleNormal->Shutdown();
+		delete m_rippleNormal;
+		m_rippleNormal = 0;
 	}
 
-	if (m_BloomText)
+	if (m_puddleMask)
 	{
-		m_BloomText->Shutdown();
-		delete m_BloomText;
-		m_BloomText = 0;
+		m_puddleMask->Shutdown();
+		delete m_puddleMask;
+		m_puddleMask = 0;
+	}
+
+	if (m_ReflectionRT)
+	{
+		m_ReflectionRT->Shutdown();
+		delete m_ReflectionRT;
+		m_ReflectionRT = 0;
 	}
 
 	if (m_FloorShader)
@@ -584,12 +603,85 @@ void ApplicationClass::Shutdown()
 		m_FloorShader = 0;
 	}
 
+
+	// ============== 네온 ==============
+	if (m_neonSignTexture)
+	{
+		m_neonSignTexture->Shutdown();
+		delete m_neonSignTexture;
+		m_neonSignTexture = 0;
+	}
+
+	if (m_neonTubeTexture)
+	{
+		m_neonTubeTexture->Shutdown();
+		delete m_neonTubeTexture;
+		m_neonTubeTexture = 0;
+	}
+
+	if (m_NeonShader)
+	{
+		m_NeonShader->Shutdown();
+		delete m_NeonShader;
+		m_NeonShader = 0;
+	}
+
+
+	// ============== 장면 ==============
+	// Release the cube model object.
+	if (m_Cube)
+	{
+		m_Cube->Shutdown();
+		delete m_Cube;
+		m_Cube = 0;
+	}
+
 	// Release the texture shader object.
 	if (m_TextureShader)
 	{
 		m_TextureShader->Shutdown();
 		delete m_TextureShader;
 		m_TextureShader = 0;
+	}
+
+
+	// ============== HDR · 톤매핑 ==============
+	if (m_ToneMapShader)
+	{
+		m_ToneMapShader->Shutdown();
+		delete m_ToneMapShader;
+		m_ToneMapShader = 0;
+	}
+
+	if (m_SceneRT)
+	{
+		m_SceneRT->Shutdown();
+		delete m_SceneRT;
+		m_SceneRT = 0;
+	}
+
+
+	// ============== 텍스트 UI (글자 객체를 먼저, 폰트는 나중에) ==============
+	if (m_BloomText)
+	{
+		m_BloomText->Shutdown();
+		delete m_BloomText;
+		m_BloomText = 0;
+	}
+
+	if (m_FpsText)
+	{
+		m_FpsText->Shutdown();
+		delete m_FpsText;
+		m_FpsText = 0;
+	}
+
+	// Release the text object.
+	if (m_Text)
+	{
+		m_Text->Shutdown();
+		delete m_Text;
+		m_Text = 0;
 	}
 
 	// Release the font object.
@@ -608,21 +700,8 @@ void ApplicationClass::Shutdown()
 		m_FontShader = 0;
 	}
 
-	// Release the text object.
-	if (m_Text)
-	{
-		m_Text->Shutdown();
-		delete m_Text;
-		m_Text = 0;
-	}
 
-	if (m_FpsText)
-	{
-		m_FpsText->Shutdown();
-		delete m_FpsText;
-		m_FpsText = 0;
-	}
-
+	// ============== 기본 ==============
 	// Release the camera object.
 	if (m_Camera)
 	{
@@ -1023,6 +1102,37 @@ bool ApplicationClass::Render()
 
 	// 전체 화면 삼각형 패스들(블룸, 톤맵)은 가림 판단이 필요 없으므로 깊이 버퍼를 끕니다.
 	m_Direct3D->TurnZBufferOff();
+
+	// ===== 비 그려보기 =====
+	m_Direct3D->EnableAdditiveBlending();
+	m_Direct3D->TurnZBufferReadOnly();
+
+	// 빗줄기 하나: 카메라(0, 1.7, −14) 앞 4m, 높이 1.5m
+	XMFLOAT3 rainPos(0.0f, 1.5f, -10.0f);
+
+	// 빌보드: 사각형 앞면(−Z)이 카메라를 보도록 Y축으로만 돌린다 (33장)
+	float angle = atan2f(rainPos.x - m_camPos.x, rainPos.z - m_camPos.z);   // 라디안
+
+	XMMATRIX scaleMatrix = XMMatrixScaling(0.02f, 0.3f, 1.0f);   // 2×2 사각형 → 폭 4cm, 길이 60cm (확인용으로 굵게)
+	XMMATRIX rotationMatrix = XMMatrixRotationY(angle);           // atan2 결과가 라디안이라 XMConvertToRadians 필요 없음
+	XMMATRIX moveMatrix = XMMatrixTranslation(rainPos.x, rainPos.y, rainPos.z);
+	worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;      // S × R × T (네온과 같은 순서)
+
+	m_RainQuad->Render(m_Direct3D->GetDeviceContext());
+	result = m_RainShader->Render(m_Direct3D->GetDeviceContext(),
+		m_RainQuad->GetIndexCount(),
+		worldMatrix, viewMatrix, projectionMatrix,
+		m_RainQuad->GetTexture(),          // 지금은 셰이더가 안 씀 (7-5용)
+		XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f); // 살짝 푸른 흰색, 세기 1
+	if (!result)
+	{
+		m_Direct3D->TurnZBufferOff();          // 실패해도 상태는 되돌려 둔다 (블룸 3-A와 같은 방식)
+		m_Direct3D->DisableAdditiveBlending();
+		return false;
+	}
+
+	m_Direct3D->TurnZBufferOff();
+	m_Direct3D->DisableAdditiveBlending();
 
 	// ===== 블룸 (켰을 때만): 밝은 부분 추출 → 다운샘플 → 블러 =====
 	// input = 톤맵 t1에 넘길 최종 블룸 결과. 블룸을 끄면 nullptr 그대로

@@ -36,7 +36,7 @@
 #include "DownsampleShaderClass.h"
 #include "UpsampleShaderClass.h"
 #include "FloorShaderClass.h"
-
+#include "RainShaderClass.h"
 
 /////////////
 // GLOBALS //
@@ -119,22 +119,46 @@ private:
 	float m_yaw, m_pitch;     // 도(degree) 단위
 
 private:
+	/////// 기본 ///////
 	D3DClass* m_Direct3D;
 	CameraClass* m_Camera;
-	FloorShaderClass* m_FloorShader;
-	TextureShaderClass* m_TextureShader;
-	ModelClass* m_Cube;
-	std::vector<SceneObject> m_sceneObjects;   // 골목에 놓을 물체 목록
-	std::vector<NeonObject>  m_neonObjects;    // 네온 목록 (NeonShader로 따로 그림)
 	TimerClass* m_Timer;
 	FpsClass* m_Fps;
 
-	// HDR 쉐이더
+	/////// HDR · 톤매핑 ///////
 	RenderTextureClass* m_SceneRT;
 	ToneMapShaderClass* m_ToneMapShader;
-	NeonShaderClass* m_NeonShader;
 
-	// Bloom쉐이더
+	/////// Exposure · 톤매핑/감마 토글 ///////
+	char  m_exposureText[32];
+	float m_lastExposure;      // 값이 바뀌었는지 확인용
+	float m_exposure;
+	bool  m_toneMapEnabled = true;    // 톤매핑 켜짐 여부 (시작은 켠 상태)
+	bool  m_prevToggleKey = false;   // 이전 프레임에 T가 눌려 있었는지
+	bool  m_gammaEnabled = true;      // 감마 보정 켜짐 여부 (시작은 켠 상태)
+	bool  m_prevGammaKey = false;    // 이전 프레임에 G가 눌려 있었는지
+
+	/////// 장면: 건물·바닥 ///////
+	TextureShaderClass* m_TextureShader;
+	ModelClass* m_Cube;
+	std::vector<SceneObject> m_sceneObjects;   // 골목에 놓을 물체 목록
+
+	/////// 네온 ///////
+	NeonShaderClass* m_NeonShader;
+	std::vector<NeonObject>  m_neonObjects;    // 네온 목록 (NeonShader로 따로 그림)
+	TextureClass* m_neonTubeTexture;	// 네온 튜브 텍스처
+	TextureClass* m_neonSignTexture;	// 네온 간판 텍스처
+
+	/////// 반사 · 젖은 바닥 (FloorShader, 웅덩이, 바람 물결) ///////
+	FloorShaderClass* m_FloorShader;
+	RenderTextureClass* m_ReflectionRT;
+	float m_reflectionStrength = 0.7;   // 웅덩이(puddle_mask 흰색)에 더하는 반사의 세기, 마른 곳은 0 (Floor.hlsl b3 reflectionStrength). 9/0 키는 NEONALLEY_DEBUG_KEYS가 1일 때만
+	TextureClass* m_puddleMask;
+	TextureClass* m_rippleNormal;
+	float m_rippleTime = 0;
+	float m_rippleScale = 0.03f;
+
+	/////// 블룸 (공통 설정 + 가우시안 핑퐁) ///////
 	BrightPassShaderClass* m_BrightPassShader;
 	RenderTextureClass* m_BrightRT;
 	RenderTextureClass* m_BlurRT_A, * m_BlurRT_B;
@@ -146,7 +170,7 @@ private:
 	bool m_prevBloomKey = false;
 	float m_bloomStrength = 3.0f;
 
-	/////// Bloom쉐이더 - DownChain ///////
+	/////// 블룸 - 다운/업 체인 ///////
 	bool  m_bloomUseChain = true;        // true: 다운/업 체인, false: 가우시안 핑퐁
 	float m_bloomStrengthChain = 0.8f;   // 체인 방식의 세기 (레벨 4개를 더해 총 밝기가 약 4배라 블러보다 작게)
 	bool  m_prevChainKey = false;        // 6번 키 "누른 순간" 판단용
@@ -164,32 +188,17 @@ private:
 	DownsampleShaderClass* m_bloomDownShaderKaris;   // 같은 클래스, 엔트리만 Downsample13KarisPS
 	UpsampleShaderClass* m_bloomUpShader;   // 업샘플링용 셰이더
 
-	/////// Reflection Shader ///////
-	RenderTextureClass* m_ReflectionRT;
-	float m_reflectionStrength = 0.7;   // 웅덩이(puddle_mask 흰색)에 더하는 반사의 세기, 마른 곳은 0 (Floor.hlsl b3 reflectionStrength). 9/0 키는 NEONALLEY_DEBUG_KEYS가 1일 때만
-	TextureClass* m_puddleMask;
-	TextureClass* m_rippleNormal;
-	float m_rippleTime = 0;
-	float m_rippleScale = 0.03f;
+	/////// 비 ///////
+	RainShaderClass* m_RainShader;
+	ModelClass* m_RainQuad;
 
 	/////// 텍스트 렌더링용 객체들 ///////
 	FontShaderClass* m_FontShader;
 	FontClass* m_Font;
 	TextClass* m_Text;
 	XMMATRIX m_baseViewMatrix;    // 텍스트용 고정 뷰 행렬
-	TextureClass* m_neonTubeTexture;	// 네온 튜브 텍스처
-	TextureClass* m_neonSignTexture;	// 네온 간판 텍스처
 
-	/////// Exposure 관련 변수 ///////
-	char  m_exposureText[32];
-	float m_lastExposure;      // 값이 바뀌었는지 확인용
-	float m_exposure;
-	bool  m_toneMapEnabled = true;    // 톤매핑 켜짐 여부 (시작은 켠 상태)
-	bool  m_prevToggleKey = false;   // 이전 프레임에 T가 눌려 있었는지
-	bool  m_gammaEnabled = true;      // 감마 보정 켜짐 여부 (시작은 켠 상태)
-	bool  m_prevGammaKey = false;    // 이전 프레임에 G가 눌려 있었는지
-
-	/////// FPS 관련 변수 ///////
+	/////// FPS 글자 ///////
 	char  m_fpsText[32];       // "FPS: 1234 (0.81ms)" 문자열을 담을 칸 (TextClass 최대 길이 32와 맞춤)
 	int   m_lastFps;           // 지난번에 표시한 FPS. 바뀔 때만 글자를 다시 만들기 위해
 	TextClass* m_FpsText;      // FPS 텍스트 객체

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #ifndef _NEONSHADERCLASS_H_
 #define _NEONSHADERCLASS_H_

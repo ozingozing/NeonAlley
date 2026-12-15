@@ -1,4 +1,4 @@
-﻿////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 // Filename: d3dclass.cpp
 ////////////////////////////////////////////////////////////////////////////////
 #include "d3dclass.h"
@@ -16,6 +16,7 @@ D3DClass::D3DClass()
 
 	// 클래스 생성자에서 새 깊이 스텐실 상태를 null로 초기화합니다.
 	m_depthDisabledStencilState = 0;
+	m_depthReadOnlyStencilState = 0;
 
 	// Set the two new blending states to null.
 	m_alphaEnableBlendingState = 0;
@@ -546,6 +547,18 @@ bool D3DClass::Initialize(int screenWidth, int screenHeight, bool vsync, HWND hw
 		return false;
 	}
 
+	// 바로 위 disabled 설정(비교 LESS, 스텐실)을 그대로 두고 두 줄만 바꾼다
+	depthDisabledStencilDesc.DepthEnable = true;	// Depth검사는함
+	depthDisabledStencilDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO; // 쓰기는 안함
+
+	// 이제 새로운 깊이 스텐실을 만드세요.
+	// device를 사용하여 상태를 생성합니다.
+	result = m_device->CreateDepthStencilState(&depthDisabledStencilDesc, &m_depthReadOnlyStencilState);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
 	// 1. 블렌드 상태 설정 구조체를 초기화합니다.
 	// 블렌드 상태 설정 구조체를 0으로 비웁니다.
 	ZeroMemory(&blendStateDescription, sizeof(D3D11_BLEND_DESC));
@@ -656,6 +669,12 @@ void D3DClass::Shutdown()
 	{
 		m_depthDisabledStencilState->Release();
 		m_depthDisabledStencilState = 0;
+	}
+
+	if (m_depthReadOnlyStencilState)
+	{
+		m_depthReadOnlyStencilState->Release();
+		m_depthReadOnlyStencilState = 0;
 	}
 
 	if (m_rasterState)
@@ -814,6 +833,12 @@ void D3DClass::TurnZBufferOn()
 void D3DClass::TurnZBufferOff()
 {
 	m_deviceContext->OMSetDepthStencilState(m_depthDisabledStencilState, 1);
+	return;
+}
+
+void D3DClass::TurnZBufferReadOnly()
+{
+	m_deviceContext->OMSetDepthStencilState(m_depthReadOnlyStencilState, 1);
 	return;
 }
 
