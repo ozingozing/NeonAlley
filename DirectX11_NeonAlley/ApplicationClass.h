@@ -42,7 +42,7 @@
 // GLOBALS //
 /////////////
 const bool FULL_SCREEN = false;
-const bool VSYNC_ENABLED = true;
+const bool VSYNC_ENABLED = false;
 const float SCREEN_DEPTH = 1000.0f;
 const float SCREEN_NEAR = 0.3f;
 
@@ -189,8 +189,10 @@ private:
 	UpsampleShaderClass* m_bloomUpShader;   // 업샘플링용 셰이더
 
 	/////// 비 ///////
+	static const int kRainCount = 1000;
 	RainShaderClass* m_RainShader;
 	ModelClass* m_RainQuad;
+	std::vector<XMFLOAT3> m_rainPositions;
 
 	/////// 텍스트 렌더링용 객체들 ///////
 	FontShaderClass* m_FontShader;

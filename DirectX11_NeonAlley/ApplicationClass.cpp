@@ -2,7 +2,7 @@
 // Filename: ApplicationClass.cpp
 ////////////////////////////////////////////////////////////////////////////////
 #include "ApplicationClass.h"
-
+#include <random>
 
 ApplicationClass::ApplicationClass()
 {
@@ -48,6 +48,10 @@ ApplicationClass::ApplicationClass()
 	// 비
 	m_RainShader = 0;
 	m_RainQuad = 0;
+	std::mt19937 rng(2026);   // 시드 고정: 실행할 때마다 같은 위치 → FPS 비교가 공정해짐
+	std::uniform_real_distribution<float> rx(-2.8f, 2.8f), ry(0.0f, 6.0f), rz(-14.0f, 12.0f);
+	for (int i = 0; i < kRainCount; i++)
+		m_rainPositions.push_back(XMFLOAT3(rx(rng), ry(rng), rz(rng)));
 
 	// 텍스트 UI
 	m_FontShader = 0;
@@ -1107,28 +1111,28 @@ bool ApplicationClass::Render()
 	m_Direct3D->EnableAdditiveBlending();
 	m_Direct3D->TurnZBufferReadOnly();
 
-	// 빗줄기 하나: 카메라(0, 1.7, −14) 앞 4m, 높이 1.5m
-	XMFLOAT3 rainPos(0.0f, 1.5f, -10.0f);
-
-	// 빌보드: 사각형 앞면(−Z)이 카메라를 보도록 Y축으로만 돌린다 (33장)
-	float angle = atan2f(rainPos.x - m_camPos.x, rainPos.z - m_camPos.z);   // 라디안
-
-	XMMATRIX scaleMatrix = XMMatrixScaling(0.02f, 0.3f, 1.0f);   // 2×2 사각형 → 폭 4cm, 길이 60cm (확인용으로 굵게)
-	XMMATRIX rotationMatrix = XMMatrixRotationY(angle);           // atan2 결과가 라디안이라 XMConvertToRadians 필요 없음
-	XMMATRIX moveMatrix = XMMatrixTranslation(rainPos.x, rainPos.y, rainPos.z);
-	worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;      // S × R × T (네온과 같은 순서)
-
 	m_RainQuad->Render(m_Direct3D->GetDeviceContext());
-	result = m_RainShader->Render(m_Direct3D->GetDeviceContext(),
-		m_RainQuad->GetIndexCount(),
-		worldMatrix, viewMatrix, projectionMatrix,
-		m_RainQuad->GetTexture(),          // 지금은 셰이더가 안 씀 (7-5용)
-		XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f); // 살짝 푸른 흰색, 세기 1
-	if (!result)
+	for (const XMFLOAT3& pos : m_rainPositions)
 	{
-		m_Direct3D->TurnZBufferOff();          // 실패해도 상태는 되돌려 둔다 (블룸 3-A와 같은 방식)
-		m_Direct3D->DisableAdditiveBlending();
-		return false;
+		// 빌보드: 사각형 앞면(−Z)이 카메라를 보도록 Y축으로만 돌린다 (33장)
+		float angle = atan2f(pos.x - m_camPos.x, pos.z - m_camPos.z);   // 라디안
+
+		XMMATRIX scaleMatrix = XMMatrixScaling(0.02f, 0.3f, 1.0f);   // 2×2 사각형 → 폭 4cm, 길이 60cm (확인용으로 굵게)
+		XMMATRIX rotationMatrix = XMMatrixRotationY(angle);           // atan2 결과가 라디안이라 XMConvertToRadians 필요 없음
+		XMMATRIX moveMatrix = XMMatrixTranslation(pos.x, pos.y, pos.z);
+		worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;      // S × R × T (네온과 같은 순서)
+
+		result = m_RainShader->Render(m_Direct3D->GetDeviceContext(),
+			m_RainQuad->GetIndexCount(),
+			worldMatrix, viewMatrix, projectionMatrix,
+			m_RainQuad->GetTexture(),          // 지금은 셰이더가 안 씀 (7-5용)
+			XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f); // 살짝 푸른 흰색, 세기 1
+		if (!result)
+		{
+			m_Direct3D->TurnZBufferOff();          // 실패해도 상태는 되돌려 둔다 (블룸 3-A와 같은 방식)
+			m_Direct3D->DisableAdditiveBlending();
+			return false;
+		}
 	}
 
 	m_Direct3D->TurnZBufferOff();
