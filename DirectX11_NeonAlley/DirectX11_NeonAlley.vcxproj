@@ -172,6 +172,7 @@
     <ClCompile Include="NeonShaderClass.cpp" />
     <ClCompile Include="Normalmapshaderclass.cpp" />
     <ClCompile Include="PositionClass.cpp" />
+    <ClCompile Include="RainClass.cpp" />
     <ClCompile Include="RainInstancedShaderClass.cpp" />
     <ClCompile Include="RainShaderClass.cpp" />
     <ClCompile Include="ReflectionShaderClass.cpp" />
@@ -221,6 +222,7 @@
     <ClInclude Include="NeonShaderClass.h" />
     <ClInclude Include="Normalmapshaderclass.h" />
     <ClInclude Include="PositionClass.h" />
+    <ClInclude Include="RainClass.h" />
     <ClInclude Include="RainInstancedShaderClass.h" />
     <ClInclude Include="RainShaderClass.h" />
     <ClInclude Include="ReflectionShaderClass.h" />

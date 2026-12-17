@@ -38,6 +38,7 @@
 #include "FloorShaderClass.h"
 #include "RainShaderClass.h"
 #include "RainInstancedShaderClass.h"
+#include "RainClass.h"
 
 /////////////
 // GLOBALS //
@@ -190,12 +191,10 @@ private:
 	UpsampleShaderClass* m_bloomUpShader;   // 업샘플링용 셰이더
 
 	/////// 비 ///////
-	static const int kRainCount = 1000;
 	RainShaderClass* m_RainShader;
-	ModelClass* m_RainQuad;
-	std::vector<XMFLOAT3> m_rainPositions;
 	RainInstancedShaderClass* m_RainInstancedShader;
-	ID3D11Buffer* m_rainInstanceBuffer;
+	ModelClass* m_RainQuad;
+	RainClass* m_Rain;
 	static const bool kUseInstancing = true;
 
 	/////// 텍스트 렌더링용 객체들 ///////

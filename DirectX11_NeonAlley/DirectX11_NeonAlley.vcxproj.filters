@@ -162,6 +162,9 @@
     <ClCompile Include="RainInstancedShaderClass.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
+    <ClCompile Include="RainClass.cpp">
+      <Filter>소스 파일</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Systemclass.h">
@@ -306,6 +309,9 @@
       <Filter>헤더 파일</Filter>
     </ClInclude>
     <ClInclude Include="RainInstancedShaderClass.h">
+      <Filter>헤더 파일</Filter>
+    </ClInclude>
+    <ClInclude Include="RainClass.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
   </ItemGroup>

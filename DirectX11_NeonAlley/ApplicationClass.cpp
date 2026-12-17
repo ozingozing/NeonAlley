@@ -2,7 +2,6 @@
 // Filename: ApplicationClass.cpp
 ////////////////////////////////////////////////////////////////////////////////
 #include "ApplicationClass.h"
-#include <random>
 
 ApplicationClass::ApplicationClass()
 {
@@ -49,11 +48,7 @@ ApplicationClass::ApplicationClass()
 	m_RainShader = 0;
 	m_RainInstancedShader = 0;
 	m_RainQuad = 0;
-	m_rainInstanceBuffer = 0;
-	std::mt19937 rng(2026);   // 시드 고정: 실행할 때마다 같은 위치 → FPS 비교가 공정해짐
-	std::uniform_real_distribution<float> rx(-2.8f, 2.8f), ry(0.0f, 6.0f), rz(-14.0f, 12.0f);
-	for (int i = 0; i < kRainCount; i++)
-		m_rainPositions.push_back(XMFLOAT3(rx(rng), ry(rng), rz(rng)));
+	m_Rain = 0;
 
 	// 텍스트 UI
 	m_FontShader = 0;
@@ -465,18 +460,11 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
-	D3D11_BUFFER_DESC instDesc = {};
-	instDesc.Usage = D3D11_USAGE_DEFAULT;
-	instDesc.ByteWidth = sizeof(XMFLOAT3) * (UINT)m_rainPositions.size();  // 12바이트 × 개수
-	instDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER;                        // "정점 벨트에 올릴 버퍼"
-
-	D3D11_SUBRESOURCE_DATA instData = {};
-	instData.pSysMem = m_rainPositions.data();                            // 처음 내용 = 위치 배열
-
-	HRESULT hr = m_Direct3D->GetDevice()->CreateBuffer(&instDesc, &instData, &m_rainInstanceBuffer);
-	if (FAILED(hr)) 
+	m_Rain = new RainClass;
+	result = m_Rain->Initialize(m_Direct3D->GetDevice(), 1000, 2026);
+	if (!result)
 	{
-		MessageBox(hwnd, L"Could not initialize the rain instanced buffer.", L"Error", MB_OK);
+		MessageBox(hwnd, L"Could not initialize the rain object.", L"Error", MB_OK);
 		return false;
 	}
 
@@ -512,10 +500,11 @@ void ApplicationClass::Shutdown()
 
 
 	// ============== 비 ==============
-	if (m_rainInstanceBuffer)
+	if (m_Rain)
 	{
-		m_rainInstanceBuffer->Release();
-		m_rainInstanceBuffer = 0;
+		m_Rain->Shutdown();
+		delete m_Rain;
+		m_Rain = 0;
 	}
 	
 	if (m_RainQuad)
@@ -1154,10 +1143,10 @@ bool ApplicationClass::Render()
 	{
 		UINT stride = sizeof(XMFLOAT3);   // 빗줄기 하나 = 12바이트
 		UINT offset = 0;
-		m_Direct3D->GetDeviceContext()->IASetVertexBuffers(1, 1, &m_rainInstanceBuffer, &stride, &offset);   // 벨트 1
+		m_Rain->Render(m_Direct3D->GetDeviceContext());   // 벨트 1
 
 		result = m_RainInstancedShader->Render(m_Direct3D->GetDeviceContext(),
-			m_RainQuad->GetIndexCount(), (int)m_rainPositions.size(),
+			m_RainQuad->GetIndexCount(), (int)m_Rain->GetCount(),
 			XMMatrixIdentity(), viewMatrix, projectionMatrix,
 			m_RainQuad->GetTexture(), XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f,
 			m_camPos, XMFLOAT2(0.02f, 0.3f));
@@ -1171,7 +1160,7 @@ bool ApplicationClass::Render()
 	else
 	{
 
-		for (const XMFLOAT3& pos : m_rainPositions)
+		for (const XMFLOAT3& pos : m_Rain->GetPositions())
 		{
 			// 빌보드: 사각형 앞면(−Z)이 카메라를 보도록 Y축으로만 돌린다 (33장)
 			float angle = atan2f(pos.x - m_camPos.x, pos.z - m_camPos.z);   // 라디안
