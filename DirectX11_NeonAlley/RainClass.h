@@ -29,14 +29,13 @@ public:
 
     void Frame(float dt);          // 떨어진 거리 갱신 (dt = 지난 프레임 이후 초)
     float GetFallOffset();         // 지금까지 떨어진 거리 (0 ~ 높이)
-    XMFLOAT2 GetYRange();          // (바닥, 높이)
+    XMFLOAT3 GetBoxSize();          // 카메라 중심 비 상자 크기 (x, y, z) m
 
 private:
     std::vector<XMFLOAT3> m_positions;
     ID3D11Buffer* m_instanceBuffer;
 
-    float m_bottom = 0;
-    float m_height = 6;
+    XMFLOAT3 m_boxSize = XMFLOAT3(16.0f, 12.0f, 16.0f);   // 카메라 중심 비 상자 크기 (x, y, z) m
     float m_fallSpeed = 8;
     float m_fallOffset = 0;
 };

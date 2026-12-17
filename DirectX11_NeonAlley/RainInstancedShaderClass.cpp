@@ -66,7 +66,7 @@ bool RainInstancedShaderClass::Render(ID3D11DeviceContext* deviceContext,
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT3 neonColor, float intensity,
 	XMFLOAT3 cameraPos, XMFLOAT2 rainSize,
-	float fallOffset, XMFLOAT2 rainYRange)
+	float fallOffset, XMFLOAT3 boxSize)
 {
 	// 셰이더 렌더링 코드 작성
 
@@ -78,7 +78,7 @@ bool RainInstancedShaderClass::Render(ID3D11DeviceContext* deviceContext,
 		worldMatrix, viewMatrix, projectionMatrix,
 		texture, neonColor, intensity,
 		cameraPos, rainSize,
-		fallOffset, rainYRange);
+		fallOffset, boxSize);
 	if (!result)
 	{
 		return false;
@@ -233,7 +233,7 @@ bool RainInstancedShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd,
 	}
 
 	rainBufferDesc.Usage = D3D11_USAGE_DYNAMIC;
-	rainBufferDesc.ByteWidth = sizeof(RainVSBuffer);   // desc는 재사용 (32바이트)
+	rainBufferDesc.ByteWidth = sizeof(RainVSBuffer);   // desc는 재사용 (48바이트)
 	rainBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 	rainBufferDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 	rainBufferDesc.MiscFlags = 0;
@@ -364,7 +364,7 @@ bool RainInstancedShaderClass::SetShaderParameters(
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT3 neonColor, float intensity,
 	XMFLOAT3 cameraPos, XMFLOAT2 rainSize,
-	float fallOffset, XMFLOAT2 rainYRange)
+	float fallOffset, XMFLOAT3 boxSize)
 {
 	// 셰이더 매개변수 설정 코드 작성
 	HRESULT result;
@@ -412,7 +412,7 @@ bool RainInstancedShaderClass::SetShaderParameters(
 	// 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_rainBuffer, 0);
 
-	// 상수 버퍼(b2)에 카메라 위치(빌보드), 빗줄기 크기, 떨어진 거리, 높이 범위(떨어지기)를 씁니다.
+	// 상수 버퍼(b2)에 카메라 위치(빌보드), 빗줄기 크기, 떨어진 거리, 상자 크기(카메라 중심 되돌리기)를 씁니다.
 	result = deviceContext->Map(m_rainVSBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 	if (FAILED(result))
 	{
@@ -422,8 +422,12 @@ bool RainInstancedShaderClass::SetShaderParameters(
 	rainVSPtr = (RainVSBuffer*)mappedResource.pData;
 	rainVSPtr->cameraPos = cameraPos;
 	rainVSPtr->fallOffset = fallOffset;
+	
+	rainVSPtr->boxSize = boxSize;
+	rainVSPtr->padding0 = float(0.f);
+	
 	rainVSPtr->rainSize = rainSize;
-	rainVSPtr->rainYRange = rainYRange;
+	rainVSPtr->padding1 = XMFLOAT2(0.f, 0.f);
 
 	// 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_rainVSBuffer, 0);

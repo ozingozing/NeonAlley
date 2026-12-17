@@ -95,7 +95,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	// 매 프레임마다 동일한 위치에 텍스트를 렌더링하려면 이 수정되지 않은 뷰 매트릭스가 필요합니다."
 	m_Camera = new CameraClass;
 
-	m_camPos = XMFLOAT3(0.0f, 1.7f, -30.0f);  // 골목 입구 바깥, 눈높이 1.7m
+	m_camPos = XMFLOAT3(0.0f, 1.7f, -15.0f);  // 골목 입구 바깥, 눈높이 1.7m
 
 	// 텍스트용 기준 뷰 행렬: 정면을 바라보는 위치에서 한 번만 만들어 저장
 	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
@@ -462,7 +462,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	}
 
 	m_Rain = new RainClass;
-	result = m_Rain->Initialize(m_Direct3D->GetDevice(), 1000, 2026);
+	result = m_Rain->Initialize(m_Direct3D->GetDevice(), 3500, 2026);
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the rain object.", L"Error", MB_OK);
@@ -1039,8 +1039,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 #endif
 
 	// 5. 카메라에 적용
-	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
+	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
+	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
 	m_Camera->Render();
 }
 
@@ -1153,7 +1153,7 @@ bool ApplicationClass::Render()
 			XMMatrixIdentity(), viewMatrix, projectionMatrix,
 			m_RainQuad->GetTexture(), XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f,
 			m_camPos, XMFLOAT2(0.02f, 0.3f),
-			m_Rain->GetFallOffset(), m_Rain->GetYRange());
+			m_Rain->GetFallOffset(), m_Rain->GetBoxSize());
 		if (!result)
 		{ 
 			m_Direct3D->TurnZBufferOff();          // 실패해도 상태는 되돌려 둔다 (블룸 3-A와 같은 방식)

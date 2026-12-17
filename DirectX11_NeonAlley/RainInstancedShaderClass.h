@@ -32,10 +32,9 @@ class RainInstancedShaderClass
 	// Rain.hlsl의 cbuffer RainVSBuffer(b2)와 같은 모양 (16 + 16 = 32바이트)
 	struct RainVSBuffer
 	{
-		XMFLOAT3 cameraPos;
-		float fallOffset;     // 떨어진 거리(m)
-		XMFLOAT2 rainSize;
-		XMFLOAT2 rainYRange;  // (바닥, 높이)
+		XMFLOAT3 cameraPos; float fallOffset;     // 떨어진 거리(m)
+		XMFLOAT3 boxSize;	float padding0;
+		XMFLOAT2 rainSize;  XMFLOAT2 padding1;
 	};
 public:
 	RainInstancedShaderClass();
@@ -43,13 +42,23 @@ public:
 	~RainInstancedShaderClass();
 	bool Initialize(ID3D11Device*, HWND);
 	void Shutdown();
-	bool Render(ID3D11DeviceContext*, int, int, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT3, float, XMFLOAT3, XMFLOAT2, float, XMFLOAT2);
+	bool Render(
+		ID3D11DeviceContext*, int, int,
+		XMMATRIX, XMMATRIX, XMMATRIX,
+		ID3D11ShaderResourceView*, XMFLOAT3,
+		float, XMFLOAT3, XMFLOAT2,
+		float, XMFLOAT3);
 
 private:
 	bool InitializeShader(ID3D11Device*, HWND, WCHAR*, WCHAR*);
 	void ShutdownShader();
 	void OutputShaderErrorMessage(ID3D10Blob*, HWND, WCHAR*);
-	bool SetShaderParameters(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT3, float, XMFLOAT3, XMFLOAT2, float, XMFLOAT2);
+	bool SetShaderParameters(
+		ID3D11DeviceContext*,
+		XMMATRIX, XMMATRIX, XMMATRIX,
+		ID3D11ShaderResourceView*, XMFLOAT3,
+		float, XMFLOAT3, XMFLOAT2,
+		float, XMFLOAT3);
 	void RenderShader(ID3D11DeviceContext*, int, int);
 
 private:
