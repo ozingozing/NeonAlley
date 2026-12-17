@@ -19,12 +19,17 @@ cbuffer MatrixBuffer : register(b0)
 //////////////
  
 // 정점 셰이더 입력 구조체
-struct VertexInputType
+struct VertexInputType            // 7-2용: 정점 데이터만 (위치는 월드 행렬로)
 {
     float4 position : POSITION;
-    // 이전의 색상 대신 텍스처 좌표(UV)를 사용합니다. 
-    // U, V 두 개의 부동 소수점을 가지므로 float2 타입을 사용하며 시맨틱은 TEXCOORD0입니다.
     float2 tex : TEXCOORD0;
+};
+
+struct InstancedVertexInputType   // 7-3용
+{
+    float4 position : POSITION;
+    float2 tex : TEXCOORD0;
+    float3 instancePos : TEXCOORD1;
 };
 
 // 픽셀 셰이더 입력 구조체 (정점 셰이더 출력)
@@ -40,12 +45,39 @@ cbuffer RainBuffer : register(b1)
     float intensity;
 };
 
+cbuffer RainVSBuffer : register(b2)
+{
+    float3 cameraPos; // 빌보드 방향 계산용
+    float padding0;
+    float2 rainSize; // 사각형 반폭, 반높이 = (0.02, 0.3), 지금 Scaling과 같음
+    float2 padding1;
+};
+
 Texture2D maskTexture : register(t0);
 SamplerState SampleType : register(s0);
 
 ////////////////////////////////////////////////////////////////////////////////
 // 정점 셰이더 (Vertex Shader)
 ////////////////////////////////////////////////////////////////////////////////
+PixelInputType RainInstancedVertexShader(InstancedVertexInputType input)
+{
+    PixelInputType output;
+    
+    // 빌보드: 카메라→빗줄기 수평 방향 d에 수직인 방향이 사각형의 "오른쪽"
+    float3 d = input.instancePos - cameraPos; // (dx, dy, dz), dy는 안 씀
+    float3 right = normalize(float3(d.z, 0.0f, -d.x)); // (dz, 0, -dx), 지금 RotationY와 같은 방향
+
+    float3 worldPos = input.instancePos
+                + right * (input.position.x * rainSize.x)
+                + float3(0.0f, 1.0f, 0.0f) * (input.position.y * rainSize.y);
+
+    output.position = mul(float4(worldPos, 1.0f), viewMatrix);
+    output.position = mul(output.position, projectionMatrix);
+    output.tex = input.tex;
+    
+    return output;
+}
+
 PixelInputType RainVertexShader(VertexInputType input)
 {
     PixelInputType output;

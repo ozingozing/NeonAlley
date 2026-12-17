@@ -47,7 +47,9 @@ ApplicationClass::ApplicationClass()
 
 	// 비
 	m_RainShader = 0;
+	m_RainInstancedShader = 0;
 	m_RainQuad = 0;
+	m_rainInstanceBuffer = 0;
 	std::mt19937 rng(2026);   // 시드 고정: 실행할 때마다 같은 위치 → FPS 비교가 공정해짐
 	std::uniform_real_distribution<float> rx(-2.8f, 2.8f), ry(0.0f, 6.0f), rz(-14.0f, 12.0f);
 	for (int i = 0; i < kRainCount; i++)
@@ -443,6 +445,14 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+	m_RainInstancedShader = new RainInstancedShaderClass;
+	result = m_RainInstancedShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the rain instanced shader object.", L"Error", MB_OK);
+		return false;
+	}
+
 	// 빗줄기 모델: square.txt = 2×2 사각형(x, y −1~+1), 노멀 (0,0,−1) → −Z를 봄. 텍스처는 7-5에서 가장자리용으로 쓸 수도 있어 미리 넣음
 	strcpy_s(modelFilename, "../Resource/square.txt");
 	strcpy_s(textureFilename1, "../Resource/neon_tube.tga");
@@ -455,6 +465,20 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+	D3D11_BUFFER_DESC instDesc = {};
+	instDesc.Usage = D3D11_USAGE_DEFAULT;
+	instDesc.ByteWidth = sizeof(XMFLOAT3) * (UINT)m_rainPositions.size();  // 12바이트 × 개수
+	instDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER;                        // "정점 벨트에 올릴 버퍼"
+
+	D3D11_SUBRESOURCE_DATA instData = {};
+	instData.pSysMem = m_rainPositions.data();                            // 처음 내용 = 위치 배열
+
+	HRESULT hr = m_Direct3D->GetDevice()->CreateBuffer(&instDesc, &instData, &m_rainInstanceBuffer);
+	if (FAILED(hr)) 
+	{
+		MessageBox(hwnd, L"Could not initialize the rain instanced buffer.", L"Error", MB_OK);
+		return false;
+	}
 
 	// ============== 시간: 타이머, FPS (Frame 첫 경과 시간이 짧도록 맨 마지막에 시작) ==============
 	// Create and initialize the timer object.
@@ -488,11 +512,24 @@ void ApplicationClass::Shutdown()
 
 
 	// ============== 비 ==============
+	if (m_rainInstanceBuffer)
+	{
+		m_rainInstanceBuffer->Release();
+		m_rainInstanceBuffer = 0;
+	}
+	
 	if (m_RainQuad)
 	{
 		m_RainQuad->Shutdown();
 		delete m_RainQuad;
 		m_RainQuad = 0;
+	}
+
+	if (m_RainInstancedShader)
+	{
+		m_RainInstancedShader->Shutdown();
+		delete m_RainInstancedShader;
+		m_RainInstancedShader = 0;
 	}
 
 	if (m_RainShader)
@@ -1112,26 +1149,49 @@ bool ApplicationClass::Render()
 	m_Direct3D->TurnZBufferReadOnly();
 
 	m_RainQuad->Render(m_Direct3D->GetDeviceContext());
-	for (const XMFLOAT3& pos : m_rainPositions)
+
+	if (kUseInstancing)
 	{
-		// 빌보드: 사각형 앞면(−Z)이 카메라를 보도록 Y축으로만 돌린다 (33장)
-		float angle = atan2f(pos.x - m_camPos.x, pos.z - m_camPos.z);   // 라디안
+		UINT stride = sizeof(XMFLOAT3);   // 빗줄기 하나 = 12바이트
+		UINT offset = 0;
+		m_Direct3D->GetDeviceContext()->IASetVertexBuffers(1, 1, &m_rainInstanceBuffer, &stride, &offset);   // 벨트 1
 
-		XMMATRIX scaleMatrix = XMMatrixScaling(0.02f, 0.3f, 1.0f);   // 2×2 사각형 → 폭 4cm, 길이 60cm (확인용으로 굵게)
-		XMMATRIX rotationMatrix = XMMatrixRotationY(angle);           // atan2 결과가 라디안이라 XMConvertToRadians 필요 없음
-		XMMATRIX moveMatrix = XMMatrixTranslation(pos.x, pos.y, pos.z);
-		worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;      // S × R × T (네온과 같은 순서)
-
-		result = m_RainShader->Render(m_Direct3D->GetDeviceContext(),
-			m_RainQuad->GetIndexCount(),
-			worldMatrix, viewMatrix, projectionMatrix,
-			m_RainQuad->GetTexture(),          // 지금은 셰이더가 안 씀 (7-5용)
-			XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f); // 살짝 푸른 흰색, 세기 1
+		result = m_RainInstancedShader->Render(m_Direct3D->GetDeviceContext(),
+			m_RainQuad->GetIndexCount(), (int)m_rainPositions.size(),
+			XMMatrixIdentity(), viewMatrix, projectionMatrix,
+			m_RainQuad->GetTexture(), XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f,
+			m_camPos, XMFLOAT2(0.02f, 0.3f));
 		if (!result)
-		{
+		{ 
 			m_Direct3D->TurnZBufferOff();          // 실패해도 상태는 되돌려 둔다 (블룸 3-A와 같은 방식)
 			m_Direct3D->DisableAdditiveBlending();
 			return false;
+		}
+	}
+	else
+	{
+
+		for (const XMFLOAT3& pos : m_rainPositions)
+		{
+			// 빌보드: 사각형 앞면(−Z)이 카메라를 보도록 Y축으로만 돌린다 (33장)
+			float angle = atan2f(pos.x - m_camPos.x, pos.z - m_camPos.z);   // 라디안
+
+			XMMATRIX scaleMatrix = XMMatrixScaling(0.02f, 0.3f, 1.0f);   // 2×2 사각형 → 폭 4cm, 길이 60cm (확인용으로 굵게)
+			XMMATRIX rotationMatrix = XMMatrixRotationY(angle);           // atan2 결과가 라디안이라 XMConvertToRadians 필요 없음
+			XMMATRIX moveMatrix = XMMatrixTranslation(pos.x, pos.y, pos.z);
+			worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;      // S × R × T (네온과 같은 순서)
+
+			result = m_RainShader->Render(m_Direct3D->GetDeviceContext(),
+				m_RainQuad->GetIndexCount(),
+				worldMatrix, viewMatrix, projectionMatrix,
+				m_RainQuad->GetTexture(),          // 지금은 셰이더가 안 씀 (7-5용)
+				XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f); // 살짝 푸른 흰색, 세기 1
+			if (!result)
+			{
+				m_Direct3D->TurnZBufferOff();          // 실패해도 상태는 되돌려 둔다 (블룸 3-A와 같은 방식)
+				m_Direct3D->DisableAdditiveBlending();
+				return false;
+			}
 		}
 	}
 

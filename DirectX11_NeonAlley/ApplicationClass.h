@@ -37,6 +37,7 @@
 #include "UpsampleShaderClass.h"
 #include "FloorShaderClass.h"
 #include "RainShaderClass.h"
+#include "RainInstancedShaderClass.h"
 
 /////////////
 // GLOBALS //
@@ -193,6 +194,9 @@ private:
 	RainShaderClass* m_RainShader;
 	ModelClass* m_RainQuad;
 	std::vector<XMFLOAT3> m_rainPositions;
+	RainInstancedShaderClass* m_RainInstancedShader;
+	ID3D11Buffer* m_rainInstanceBuffer;
+	static const bool kUseInstancing = true;
 
 	/////// 텍스트 렌더링용 객체들 ///////
 	FontShaderClass* m_FontShader;
