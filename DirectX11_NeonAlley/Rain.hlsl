@@ -37,6 +37,7 @@ struct PixelInputType
 {
     float4 position : SV_POSITION;
     float2 tex : TEXCOORD0;
+    float fade : TEXCOORD1;
 };
 
 cbuffer RainBuffer : register(b1)
@@ -66,6 +67,13 @@ PixelInputType RainInstancedVertexShader(InstancedVertexInputType input)
     float3 p = input.instancePos;
     p.y -= fallOffset; // 떨어지기
     float3 pos = cameraPos + (frac((p - cameraPos) / boxSize + 0.5f) - 0.5f) * boxSize; // x, y, z 한 번에
+    
+    float3 toCam = pos - cameraPos;
+    float fadeNear = saturate((length(toCam) - 0.5f) / 1.5f);
+    float3 l = toCam / boxSize; // 상자 안 위치 (−0.5 ~ 0.5)
+    float edge = max(abs(l.x), max(abs(l.y), abs(l.z)));
+    float fadeEdge = saturate((0.5f - edge) / 0.1f);
+    output.fade = fadeNear * fadeEdge;
     
     // 빌보드: 카메라→빗줄기 수평 방향 d에 수직인 방향이 사각형의 "오른쪽"
     float3 d = pos - cameraPos; // (dx, dy, dz), dy는 안 씀
@@ -97,6 +105,7 @@ PixelInputType RainVertexShader(VertexInputType input)
     output.position = mul(output.position, projectionMatrix);
 
     output.tex = input.tex;
+    output.fade = 1.0f;
     
     return output;
 }
@@ -107,5 +116,5 @@ PixelInputType RainVertexShader(VertexInputType input)
 ////////////////////////////////////////////////////////////////////////////////
 float4 RainPixelShader(PixelInputType input) : SV_TARGET
 {
-    return float4(rainColor * intensity, 1.0f);
+    return float4(rainColor * intensity * input.fade, 1.0f);
 }
