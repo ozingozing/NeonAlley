@@ -48,9 +48,9 @@ cbuffer RainBuffer : register(b1)
 cbuffer RainVSBuffer : register(b2)
 {
     float3 cameraPos; // 빌보드 방향 계산용
-    float padding0;
+    float fallOffset;     // 지금까지 떨어진 거리(m), RainClass::Frame이 0~높이로 되돌려서 보냄
     float2 rainSize; // 사각형 반폭, 반높이 = (0.02, 0.3), 지금 Scaling과 같음
-    float2 padding1;
+    float2 rainYRange;    // 빗줄기 높이 범위 (바닥, 높이) = (0, 6)
 };
 
 Texture2D maskTexture : register(t0);
@@ -63,11 +63,17 @@ PixelInputType RainInstancedVertexShader(InstancedVertexInputType input)
 {
     PixelInputType output;
     
+    // 떨어지기: 떨어진 만큼 내리고, 바닥 밑으로 가면 맨 위로 되돌린다 (에스컬레이터)
+    float y = input.instancePos.y - fallOffset;
+    y = rainYRange.x + frac((y - rainYRange.x) / rainYRange.y) * rainYRange.y;
+    float3 pos = float3(input.instancePos.x, y, input.instancePos.z);
+    
     // 빌보드: 카메라→빗줄기 수평 방향 d에 수직인 방향이 사각형의 "오른쪽"
-    float3 d = input.instancePos - cameraPos; // (dx, dy, dz), dy는 안 씀
+    float3 d = pos - cameraPos; // (dx, dy, dz), dy는 안 씀
     float3 right = normalize(float3(d.z, 0.0f, -d.x)); // (dz, 0, -dx), 지금 RotationY와 같은 방향
+    
 
-    float3 worldPos = input.instancePos
+    float3 worldPos = pos
                 + right * (input.position.x * rainSize.x)
                 + float3(0.0f, 1.0f, 0.0f) * (input.position.y * rainSize.y);
 

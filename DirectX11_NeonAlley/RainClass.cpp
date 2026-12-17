@@ -17,7 +17,7 @@ RainClass::~RainClass()
 bool RainClass::Initialize(ID3D11Device* device, int count, unsigned int seed)
 {
 	std::mt19937 rng(seed);   // 시드 고정: 실행할 때마다 같은 위치 → FPS 비교가 공정해짐
-	std::uniform_real_distribution<float> rx(-2.8f, 2.8f), ry(0.0f, 6.0f), rz(-14.0f, 12.0f);
+	std::uniform_real_distribution<float> rx(-2.8f, 2.8f), ry(m_bottom, m_bottom + m_height), rz(-14.0f, 12.0f);
 	for (int i = 0; i < count; i++)
 		m_positions.push_back(XMFLOAT3(rx(rng), ry(rng), rz(rng)));
 
@@ -62,4 +62,21 @@ int RainClass::GetCount()
 const std::vector<XMFLOAT3>& RainClass::GetPositions()
 {
 	return m_positions;
+}
+
+void RainClass::Frame(float dt)
+{
+	m_fallOffset += m_fallSpeed * dt;                          // 8 m/s × 지난 프레임 시간
+	if (m_fallOffset >= m_height) 
+		m_fallOffset -= m_height;    // 한 바퀴(6 m)마다 되돌림 (frac 결과는 같음)
+}
+
+float RainClass::GetFallOffset()
+{
+	return m_fallOffset;
+}
+
+XMFLOAT2 RainClass::GetYRange()
+{
+	return XMFLOAT2(m_bottom, m_height);
 }

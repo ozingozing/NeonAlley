@@ -65,7 +65,8 @@ bool RainInstancedShaderClass::Render(ID3D11DeviceContext* deviceContext,
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT3 neonColor, float intensity,
-	XMFLOAT3 cameraPos, XMFLOAT2 rainSize)
+	XMFLOAT3 cameraPos, XMFLOAT2 rainSize,
+	float fallOffset, XMFLOAT2 rainYRange)
 {
 	// 셰이더 렌더링 코드 작성
 
@@ -76,7 +77,8 @@ bool RainInstancedShaderClass::Render(ID3D11DeviceContext* deviceContext,
 		deviceContext,
 		worldMatrix, viewMatrix, projectionMatrix,
 		texture, neonColor, intensity,
-		cameraPos, rainSize);
+		cameraPos, rainSize,
+		fallOffset, rainYRange);
 	if (!result)
 	{
 		return false;
@@ -361,7 +363,8 @@ bool RainInstancedShaderClass::SetShaderParameters(
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT3 neonColor, float intensity,
-	XMFLOAT3 cameraPos, XMFLOAT2 rainSize)
+	XMFLOAT3 cameraPos, XMFLOAT2 rainSize,
+	float fallOffset, XMFLOAT2 rainYRange)
 {
 	// 셰이더 매개변수 설정 코드 작성
 	HRESULT result;
@@ -409,7 +412,7 @@ bool RainInstancedShaderClass::SetShaderParameters(
 	// 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_rainBuffer, 0);
 
-	// 빌보드용 상수 버퍼(b2)에 카메라 위치와 빗줄기 크기를 씁니다.
+	// 상수 버퍼(b2)에 카메라 위치(빌보드), 빗줄기 크기, 떨어진 거리, 높이 범위(떨어지기)를 씁니다.
 	result = deviceContext->Map(m_rainVSBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
 	if (FAILED(result))
 	{
@@ -418,9 +421,9 @@ bool RainInstancedShaderClass::SetShaderParameters(
 
 	rainVSPtr = (RainVSBuffer*)mappedResource.pData;
 	rainVSPtr->cameraPos = cameraPos;
-	rainVSPtr->padding0 = float(0);
+	rainVSPtr->fallOffset = fallOffset;
 	rainVSPtr->rainSize = rainSize;
-	rainVSPtr->padding1 = XMFLOAT2(0, 0);
+	rainVSPtr->rainYRange = rainYRange;
 
 	// 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_rainVSBuffer, 0);

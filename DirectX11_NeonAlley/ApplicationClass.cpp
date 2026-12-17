@@ -95,14 +95,15 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	// 매 프레임마다 동일한 위치에 텍스트를 렌더링하려면 이 수정되지 않은 뷰 매트릭스가 필요합니다."
 	m_Camera = new CameraClass;
 
+	m_camPos = XMFLOAT3(0.0f, 1.7f, -30.0f);  // 골목 입구 바깥, 눈높이 1.7m
+
 	// 텍스트용 기준 뷰 행렬: 정면을 바라보는 위치에서 한 번만 만들어 저장
-	m_Camera->SetPosition(0.0f, 0.0f, -10.0f);
+	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
 	m_Camera->SetRotation(0.0f, 0.0f, 0.0f);
 	m_Camera->Render();
 	m_Camera->GetViewMatrix(m_baseViewMatrix);
 
 	// 그다음 실제 장면용 카메라 위치로
-	m_camPos = XMFLOAT3(0.0f, 1.7f, -14.0f);  // 골목 입구 바깥, 눈높이 1.7m
 	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
 	m_Camera->SetRotation(0.0f, 0.0f, 0.0f);
 	m_yaw = 0.0f;     // +z 방향(골목 안쪽)을 바라봄
@@ -831,6 +832,8 @@ bool ApplicationClass::Frame(InputClass* Input)
 	m_rippleTime += m_Timer->GetTime();
 	if (m_rippleTime > 1000.f) m_rippleTime -= 1000;
 	
+	m_Rain->Frame(m_Timer->GetTime());
+
 	// 빛은 프레임마다 한 번만 보낸다 (#12). 반사 패스와 장면 패스가 같이 쓴다
 	result = m_TextureShader->SetLights(m_Direct3D->GetDeviceContext(), kAmbientNight, kLights, kLightCount);
 	if (!result)
@@ -1149,7 +1152,8 @@ bool ApplicationClass::Render()
 			m_RainQuad->GetIndexCount(), (int)m_Rain->GetCount(),
 			XMMatrixIdentity(), viewMatrix, projectionMatrix,
 			m_RainQuad->GetTexture(), XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f,
-			m_camPos, XMFLOAT2(0.02f, 0.3f));
+			m_camPos, XMFLOAT2(0.02f, 0.3f),
+			m_Rain->GetFallOffset(), m_Rain->GetYRange());
 		if (!result)
 		{ 
 			m_Direct3D->TurnZBufferOff();          // 실패해도 상태는 되돌려 둔다 (블룸 3-A와 같은 방식)

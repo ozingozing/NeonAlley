@@ -27,9 +27,18 @@ public:
     int GetCount();
     const std::vector<XMFLOAT3>& GetPositions();                         // 7-2 비교 경로(for 루프)용
 
+    void Frame(float dt);          // 떨어진 거리 갱신 (dt = 지난 프레임 이후 초)
+    float GetFallOffset();         // 지금까지 떨어진 거리 (0 ~ 높이)
+    XMFLOAT2 GetYRange();          // (바닥, 높이)
+
 private:
     std::vector<XMFLOAT3> m_positions;
     ID3D11Buffer* m_instanceBuffer;
+
+    float m_bottom = 0;
+    float m_height = 6;
+    float m_fallSpeed = 8;
+    float m_fallOffset = 0;
 };
 
 #endif
