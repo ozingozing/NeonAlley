@@ -1039,8 +1039,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 #endif
 
 	// 5. 카메라에 적용
-	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
+	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
+	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
 	m_Camera->Render();
 }
 
@@ -1152,7 +1152,7 @@ bool ApplicationClass::Render()
 			m_RainQuad->GetIndexCount(), (int)m_Rain->GetCount(),
 			XMMatrixIdentity(), viewMatrix, projectionMatrix,
 			m_RainQuad->GetTexture(), XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f,
-			m_camPos, XMFLOAT2(0.02f, 0.3f),
+			m_camPos, XMFLOAT2(0.002f, 0.3f),
 			m_Rain->GetFallOffset(), m_Rain->GetBoxSize());
 		if (!result)
 		{ 

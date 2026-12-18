@@ -116,5 +116,8 @@ PixelInputType RainVertexShader(VertexInputType input)
 ////////////////////////////////////////////////////////////////////////////////
 float4 RainPixelShader(PixelInputType input) : SV_TARGET
 {
-    return float4(rainColor * intensity * input.fade, 1.0f);
+    float across = 1.0f - abs(input.tex.x * 2.0f - 1.0f); // 폭: 가장자리 0, 가운데 1
+    float along = 1.0f - abs(input.tex.y * 2.0f - 1.0f); // 길이: 양 끝 0, 가운데 1
+    
+    return float4(rainColor * intensity * input.fade * across * along, 1.0f);
 }

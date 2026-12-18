@@ -178,7 +178,7 @@ private:
 	bool  m_prevChainKey = false;        // 6번 키 "누른 순간" 판단용
 	static const int kBloomMipCount = 4;   // 블룸 다운체인 단계 수
 
-	bool m_bloomUse13Tap = false;   // false: 4탭 다운샘플, true: 13탭 다운샘플
+	bool m_bloomUse13Tap = true;   // false: 4탭 다운샘플, true: 13탭 다운샘플
 	bool m_prevTapKey = false;      // 7번 키 "누른 순간" 판단용
 	bool m_bloomUseKaris = false;   // true: 첫 다운샘플만 Karis 평균 (반딧불 억제)
 	bool m_prevKarisKey = false;    // 8번 키 "누른 순간" 판단용
