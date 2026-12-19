@@ -13,6 +13,7 @@ TextureShaderClass::TextureShaderClass()
 	m_matrixBuffer = 0;
 	m_uvBuffer = 0;
 	m_lightBuffer = 0;
+	m_fogBuffer = 0;
 	// 새로운 샘플러 변수가 클래스 생성자에서 null로 설정됩니다.
 	m_sampleState = 0;
 }
@@ -73,7 +74,7 @@ void TextureShaderClass::Shutdown()
 bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount, XMMATRIX worldMatrix, XMMATRIX viewMatrix,
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
-	XMFLOAT2 uvTiling)
+	XMFLOAT2 uvTiling, XMFLOAT3 cameraPos, float fogDensity, XMFLOAT3 fogColor)
 {
 	bool result;
 
@@ -83,7 +84,8 @@ bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCou
 		worldMatrix,
 		viewMatrix,
 		projectionMatrix,
-		texture, uvTiling);
+		texture, uvTiling,
+		cameraPos, fogDensity, fogColor);
 	if (!result)
 	{
 		return false;
@@ -144,6 +146,7 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	D3D11_BUFFER_DESC matrixBufferDesc;
 	D3D11_BUFFER_DESC uvBufferDesc;
 	D3D11_BUFFER_DESC lightBufferDesc;
+	D3D11_BUFFER_DESC fogBufferDesc;
 	// 이 함수에서 설정될 텍스처 샘플러의 설명을 담을 새로운 변수입니다.
 	D3D11_SAMPLER_DESC samplerDesc;
 
@@ -287,8 +290,19 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	lightBufferDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;   // CPU가 Map으로 써넣을 수 있게
 	lightBufferDesc.MiscFlags = 0;
 	lightBufferDesc.StructureByteStride = 0;
-
 	result = device->CreateBuffer(&lightBufferDesc, NULL, &m_lightBuffer);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	fogBufferDesc.Usage = D3D11_USAGE_DYNAMIC;               // 매 프레임 CPU가 값을 바꾼다
+	fogBufferDesc.ByteWidth = sizeof(FogBufferType);          // 32바이트 = 16바이트 × 2줄 (16의 배수가 아니면 CreateBuffer가 실패한다)
+	fogBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;    // 상수 버퍼로 쓴다
+	fogBufferDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;   // CPU가 Map으로 써넣을 수 있게
+	fogBufferDesc.MiscFlags = 0;
+	fogBufferDesc.StructureByteStride = 0;
+	result = device->CreateBuffer(&fogBufferDesc, NULL, &m_fogBuffer);
 	if (FAILED(result))
 	{
 		return false;
@@ -333,6 +347,12 @@ void TextureShaderClass::ShutdownShader()
 	{
 		m_sampleState->Release();
 		m_sampleState = 0;
+	}
+
+	if (m_fogBuffer)
+	{
+		m_fogBuffer->Release();
+		m_fogBuffer = 0;
 	}
 
 	// 주변광 상수 버퍼를 해제합니다.
@@ -423,12 +443,15 @@ bool TextureShaderClass::SetShaderParameters(
 	XMMATRIX viewMatrix,
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
-	XMFLOAT2 uvTiling)
+	XMFLOAT2 uvTiling, XMFLOAT3 cameraPos,
+	float fogDensity, XMFLOAT3 fogColor)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
 	MatrixBufferType* dataPtr;
+	FogBufferType* fogDataPtr;
 	UvBufferType* uvDataPtr;
+
 	unsigned int bufferNumber;
 
 	// 셰이더를 준비하기 위해 행렬들을 전치(Transpose)합니다.
@@ -471,6 +494,26 @@ bool TextureShaderClass::SetShaderParameters(
 	// UV 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_uvBuffer, 0);
 
+	// Fog 상수 버퍼를 잠금
+	result = deviceContext->Map(m_fogBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	// 안개 상수 버퍼의 데이터에 대한 포인터를 가져옵니다.
+	fogDataPtr = (FogBufferType*)mappedResource.pData;
+
+	// 카메라 위치, 안개 밀도, 안개색을 상수 버퍼에 복사합니다.
+	fogDataPtr->cameraPos = cameraPos;
+	fogDataPtr->fogColor = fogColor;
+	fogDataPtr->fogDensity = fogDensity;
+	fogDataPtr->padding = float(0);
+
+	// 안개 상수 버퍼를 잠금 해제합니다.
+	deviceContext->Unmap(m_fogBuffer, 0);
+
+
 	// 버텍스 셰이더에서 상수 버퍼의 위치를 설정합니다.
 	bufferNumber = 0;
 
@@ -481,6 +524,10 @@ bool TextureShaderClass::SetShaderParameters(
 	bufferNumber = 1;
 	deviceContext->VSSetConstantBuffers(bufferNumber, 1, &m_uvBuffer);
 
+	// Fog 상수 버퍼를 픽셀 셰이더에 설정합니다
+	bufferNumber = 3;
+	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_fogBuffer);
+	
 	// SetShaderParameters 함수는 이제 픽셀 셰이더에 텍스처를 설정하는 기능을 포함하도록 이전 튜토리얼에서 수정되었습니다.
 		// 픽셀 셰이더에 셰이더 텍스처 리소스를 설정합니다.
 	deviceContext->PSSetShaderResources(0, 1, &texture);

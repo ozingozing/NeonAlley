@@ -70,6 +70,14 @@ cbuffer LightBufferType : register(b2)
     PointLight pointLights[MAX_LIGHTS];
 };
 
+cbuffer FogBufferType : register(b3)
+{
+    float3 cameraPos;
+    float fogDensity;
+    float3 fogColor;
+    float padding;
+};
+
 ////////////////////////////////////////////////////////////////////////////////
 // 정점 셰이더 (Vertex Shader)
 ////////////////////////////////////////////////////////////////////////////////
@@ -151,6 +159,10 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     
     // 주변광과 점광원은 더해진다 (빛은 서로 더해짐). 표면 색에 곱한다
     textureColor.rgb *= lighting;
+    
+    float d = length(input.worldPos - cameraPos);
+    float f = exp(-d * fogDensity);
+    textureColor.rgb = f * textureColor.rgb + (1 - f) * fogColor;
     
     return textureColor;
 }

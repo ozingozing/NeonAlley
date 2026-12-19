@@ -197,6 +197,10 @@ private:
 	RainClass* m_Rain;
 	static const bool kUseInstancing = true;
 
+	/////// 안개 ///////
+	XMFLOAT3 m_fogColor = XMFLOAT3(0.02f, 0.025f, 0.04f);
+	float m_fogDensity = 0.05f;
+
 	/////// 텍스트 렌더링용 객체들 ///////
 	FontShaderClass* m_FontShader;
 	FontClass* m_Font;

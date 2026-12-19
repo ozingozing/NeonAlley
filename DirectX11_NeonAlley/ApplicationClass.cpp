@@ -864,7 +864,7 @@ bool ApplicationClass::RenderReflectionToTexture()
 
 	// ① 목적지를 반사 텍스처로 + 지우기
 	m_ReflectionRT->SetRenderTarget(ctx);
-	m_ReflectionRT->ClearRenderTarget(ctx, 0.0f, 0.0f, 0.0f, 1.0f);
+	m_ReflectionRT->ClearRenderTarget(ctx, m_fogColor.x, m_fogColor.y, m_fogColor.z, 1.0f);
 
 	// ② 반사 카메라 만들기 + 그 뷰 행렬 받기
 	//    바닥 윗면 y = 0. 기본값(= true)은 Cameraclass.cpp 정의에만 있고 헤더엔 없어서 인자 두 개를 다 넘긴다
@@ -887,7 +887,8 @@ bool ApplicationClass::RenderReflectionToTexture()
 		result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
 			m_sceneObjects[i].model->GetIndexCount(),
 			worldMatrix, reflectionViewMatrix, projectionMatrix,
-			m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling);
+			m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling,
+			m_camPos, m_fogDensity, m_fogColor);
 		if (!result)
 		{
 			return false;
@@ -1056,7 +1057,7 @@ bool ApplicationClass::Render()
 
 	// 장면을 HDR 텍스처에 그린다
 	m_SceneRT->SetRenderTarget(m_Direct3D->GetDeviceContext());
-	m_SceneRT->ClearRenderTarget(m_Direct3D->GetDeviceContext(), 0.0f, 0.0f, 0.0f, 1.0f);
+	m_SceneRT->ClearRenderTarget(m_Direct3D->GetDeviceContext(), m_fogColor.x, m_fogColor.y, m_fogColor.z, 1.0f);
 
 	// Get the world, view, and projection matrices from the camera and d3d objects.
 	m_Direct3D->GetWorldMatrix(worldMatrix);
@@ -1098,7 +1099,8 @@ bool ApplicationClass::Render()
 			result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
 				m_sceneObjects[i].model->GetIndexCount(),
 				worldMatrix, viewMatrix, projectionMatrix,
-				m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling);
+				m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling,
+				m_camPos, m_fogDensity, m_fogColor);
 		}
 
 		if (!result)

@@ -62,6 +62,15 @@ private:
 	};
 	static_assert(sizeof(LightBufferType) % 16 == 0, "상수 버퍼는 16바이트 배수여야 한다");
 
+	struct FogBufferType
+	{
+		XMFLOAT3 cameraPos;
+		float fogDensity;
+		XMFLOAT3 fogColor;
+		float padding;
+	};
+	static_assert(sizeof(FogBufferType) % 16 == 0, "상수 버퍼는 16바이트 배수여야 한다");
+
 public:
 	// 생성자, 복사 생성자, 소멸자
 	TextureShaderClass();
@@ -73,7 +82,11 @@ public:
 	// 셰이더 관련 리소스를 해제하는 함수
 	void Shutdown();
 	// 모델의 텍스처를 렌더링하는 함수
-	bool Render(ID3D11DeviceContext*, int, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2);
+	bool Render(
+		ID3D11DeviceContext*, int,
+		XMMATRIX, XMMATRIX, XMMATRIX,
+		ID3D11ShaderResourceView*, XMFLOAT2,
+		XMFLOAT3, float, XMFLOAT3);
 
 	bool SetLights(ID3D11DeviceContext*, XMFLOAT3 ambient, const PointLight* lights, int count);
 private:
@@ -85,7 +98,11 @@ private:
 	void OutputShaderErrorMessage(ID3D10Blob*, HWND, WCHAR*);
 
 	// 셰이더에 매개변수를 설정하는 함수
-	bool SetShaderParameters(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMMATRIX, ID3D11ShaderResourceView*, XMFLOAT2);
+	bool SetShaderParameters(
+		ID3D11DeviceContext*,
+		XMMATRIX, XMMATRIX, XMMATRIX,
+		ID3D11ShaderResourceView*, XMFLOAT2,
+		XMFLOAT3, float, XMFLOAT3);
 	// 셰이더를 사용하여 렌더링하는 함수
 	void RenderShader(ID3D11DeviceContext*, int);
 
@@ -97,6 +114,7 @@ private:
 	ID3D11Buffer* m_matrixBuffer;
 	ID3D11Buffer* m_uvBuffer;
 	ID3D11Buffer* m_lightBuffer;
+	ID3D11Buffer* m_fogBuffer;
 
 	// 샘플러 상태 포인터를 위한 새로운 private 변수입니다.
 	// 이 포인터는 텍스처 셰이더와 상호 작용하는 데 사용됩니다.
