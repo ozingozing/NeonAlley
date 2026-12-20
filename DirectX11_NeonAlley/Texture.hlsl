@@ -129,7 +129,7 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     float3 N = normalize(input.normal);
     float3 lighting = ambientColor; // 주변광에서 시작해서 빛마다 더한다
     
-    for (int i = 0; i < lightCount; i++)
+    for (int i = 0; i < min(lightCount, MAX_LIGHTS); i++)
     {
         // 막대(네온관)는 빛의 것: 빛 중심 ± 반쪽 길이
         float3 A = pointLights[i].position - pointLights[i].halfExtent; // 한쪽 끝

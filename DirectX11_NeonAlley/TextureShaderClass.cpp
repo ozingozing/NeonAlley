@@ -295,6 +295,7 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	{
 		return false;
 	}
+	m_lightBuffer->SetPrivateData(WKPDID_D3DDebugObjectName, sizeof("LightBuffer") - 1, "LightBuffer");
 
 	fogBufferDesc.Usage = D3D11_USAGE_DYNAMIC;               // 매 프레임 CPU가 값을 바꾼다
 	fogBufferDesc.ByteWidth = sizeof(FogBufferType);          // 32바이트 = 16바이트 × 2줄 (16의 배수가 아니면 CreateBuffer가 실패한다)

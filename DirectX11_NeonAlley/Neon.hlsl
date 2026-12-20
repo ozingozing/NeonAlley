@@ -32,12 +32,21 @@ struct PixelInputType
 {
     float4 position : SV_POSITION;
     float2 tex : TEXCOORD0;
+    float3 worldPos : TEXCOORD1;
 };
 
 cbuffer NeonBuffer : register(b1)
 {
     float3 neonColor;
     float intensity;
+};
+
+cbuffer FogBufferType : register(b2)
+{
+    float3 cameraPos;
+    float fogDensity;
+    float3 fogColor;
+    float fogPadding;
 };
 
 Texture2D maskTexture : register(t0);
@@ -59,6 +68,8 @@ PixelInputType NeonVertexShader(VertexInputType input)
     output.position = mul(output.position, viewMatrix);
     output.position = mul(output.position, projectionMatrix);
 
+    output.worldPos = mul(input.position, worldMatrix).xyz;
+    
     output.tex = input.tex;
     
     return output;
@@ -74,5 +85,7 @@ float4 NeonPixelShader(PixelInputType input) : SV_TARGET
     // 색이 아니라 "얼마나 빛나는지" 데이터라서 pow 2.2 디코드는 하지 않는다
     float mask = maskTexture.Sample(SampleType, input.tex).r;
     
-    return float4(neonColor * intensity * mask, 1.0f);
+    float T = exp(-length(input.worldPos - cameraPos) * fogDensity);
+    
+    return float4(neonColor * intensity * mask * T, 1.0f);
 }

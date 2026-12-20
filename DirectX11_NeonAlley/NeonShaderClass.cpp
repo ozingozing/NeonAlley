@@ -7,6 +7,8 @@ NeonShaderClass::NeonShaderClass()
 	m_layout = 0;
 	m_matrixBuffer = 0;
 	m_neonBuffer = 0;
+	m_fogBuffer = 0;
+
 	m_sampleState = 0;
 }
 
@@ -62,14 +64,20 @@ bool NeonShaderClass::Render(ID3D11DeviceContext* deviceContext,
 	XMMATRIX viewMatrix,
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
-	XMFLOAT3 neonColor, float intensity)
+	XMFLOAT3 neonColor, float intensity,
+	XMFLOAT3 cameraPos, XMFLOAT3 fogColor,
+	float fogDensity)
 {
 	// 셰이더 렌더링 코드 작성
 
 	bool result;
 
 	// 셰이더 매개변수를 설정합니다.
-	result = SetShaderParameters(deviceContext, worldMatrix, viewMatrix, projectionMatrix, texture, neonColor, intensity);
+	result = SetShaderParameters(
+		deviceContext,
+		worldMatrix, viewMatrix, projectionMatrix,
+		texture, neonColor, intensity,
+		cameraPos, fogColor, fogDensity);
 	if (!result)
 	{
 		return false;
@@ -92,6 +100,7 @@ bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* v
 	unsigned int numElements;
 	D3D11_BUFFER_DESC matrixBufferDesc;
 	D3D11_BUFFER_DESC neonBufferDesc;
+	D3D11_BUFFER_DESC fogBufferDesc;
 	D3D11_SAMPLER_DESC samplerDesc;
 
 	// 이 함수에서 사용할 포인터들을 null로 초기화합니다.
@@ -207,13 +216,25 @@ bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* v
 	neonBufferDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 	neonBufferDesc.MiscFlags = 0;
 	neonBufferDesc.StructureByteStride = 0;
-
 	// 이 클래스 내에서 픽셀 셰이더의 상수 버퍼에 접근할 수 있도록 상수 버퍼 포인터를 생성합니다.
 	result = device->CreateBuffer(&neonBufferDesc, NULL, &m_neonBuffer);
 	if (FAILED(result))
 	{
 		return false;
 	}
+
+	fogBufferDesc.Usage = D3D11_USAGE_DYNAMIC;
+	fogBufferDesc.ByteWidth = sizeof(FogBufferType);
+	fogBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	fogBufferDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+	fogBufferDesc.MiscFlags = 0;
+	fogBufferDesc.StructureByteStride = 0;
+	result = device->CreateBuffer(&fogBufferDesc, NULL, &m_fogBuffer);
+	if (FAILED(result))
+	{
+		return false;
+	}
+	m_fogBuffer->SetPrivateData(WKPDID_D3DDebugObjectName, sizeof("NeonFog") - 1, "NeonFog");
 
 	samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
 	samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
@@ -245,6 +266,12 @@ void NeonShaderClass::ShutdownShader()
 	{
 		m_sampleState->Release();
 		m_sampleState = 0;
+	}
+
+	if (m_fogBuffer)
+	{
+		m_fogBuffer->Release();
+		m_fogBuffer = 0;
 	}
 
 	// 셰이더 종료 코드 작성
@@ -325,13 +352,16 @@ bool NeonShaderClass::SetShaderParameters(
 	XMMATRIX viewMatrix,
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
-	XMFLOAT3 neonColor, float intensity)
+	XMFLOAT3 neonColor, float intensity,
+	XMFLOAT3 cameraPos, XMFLOAT3 fogColor,
+	float fogDensity)
 {
 	// 셰이더 매개변수 설정 코드 작성
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
 	MatrixBufferType* dataPtr;
 	NeonBuffer* neonPtr;
+	FogBufferType* fogPtr;
 	unsigned int bufferNumber;
 
 	// 셰이더를 준비하기 위해 행렬들을 전치(Transpose)합니다.
@@ -372,6 +402,21 @@ bool NeonShaderClass::SetShaderParameters(
 	// 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_neonBuffer, 0);
 
+	result = deviceContext->Map(m_fogBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	fogPtr = (FogBufferType*)mappedResource.pData;
+	fogPtr->cameraPos = cameraPos;
+	fogPtr->fogColor = fogColor;
+	fogPtr->fogDensity = fogDensity;
+	fogPtr->fogPadding = float(0);
+
+	// 상수 버퍼를 잠금 해제합니다.
+	deviceContext->Unmap(m_fogBuffer, 0);
+
 	// 버텍스 셰이더에 상수 버퍼를 설정합니다.
 	bufferNumber = 0;
 	deviceContext->VSSetConstantBuffers(bufferNumber, 1, &m_matrixBuffer);
@@ -379,6 +424,8 @@ bool NeonShaderClass::SetShaderParameters(
 	// 픽셀 셰이더에 상수 버퍼를 설정합니다.
 	bufferNumber = 1;
 	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_neonBuffer);
+	bufferNumber = 2;
+	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_fogBuffer);
 	
 	// 픽셀 셰이더에 텍스처와 마스크를 설정합니다.
 	deviceContext->PSSetShaderResources(0, 1, &texture);

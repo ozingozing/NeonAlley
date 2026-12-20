@@ -913,7 +913,8 @@ bool ApplicationClass::RenderReflectionToTexture()
 			m_Cube->GetIndexCount(),
 			worldMatrix, reflectionViewMatrix, projectionMatrix,
 			neon.mask,                 // 네온 모양 마스크 (Neon.hlsl t0 maskTexture)
-			neon.color, neon.intensity);
+			neon.color, neon.intensity,
+			XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), m_fogColor, m_fogDensity);
 		if (!result)
 		{
 			return false;
@@ -1126,7 +1127,8 @@ bool ApplicationClass::Render()
 			m_Cube->GetIndexCount(),
 			worldMatrix, viewMatrix, projectionMatrix,
 			neon.mask,                 // 네온 모양 마스크 (Neon.hlsl t0 maskTexture)
-			neon.color, neon.intensity);
+			neon.color, neon.intensity,
+			m_camPos, m_fogColor, m_fogDensity);
 		if (!result)
 		{
 			return false;

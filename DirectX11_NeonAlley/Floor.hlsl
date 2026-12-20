@@ -193,7 +193,7 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     float3 lighting = ambientColor;
     
     // 선형 점광원(네온관) 누적 계산
-    for (int i = 0; i < lightCount; i++)
+    for (int i = 0; i < min(lightCount, MAX_LIGHTS); i++)
     {
         // 광원 선분의 양 끝점(A, B) 및 방향 벡터 계산
         float3 A = pointLights[i].position - pointLights[i].halfExtent;
