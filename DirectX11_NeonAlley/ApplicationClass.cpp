@@ -56,6 +56,7 @@ ApplicationClass::ApplicationClass()
 	m_Text = 0;
 	m_FpsText = 0;
 	m_BloomText = 0;
+	m_FogText = 0;
 	m_lastFps = -1;     // FPS는 0 이상이라 -1이면 첫 프레임에 무조건 갱신된다
 }
 
@@ -177,6 +178,17 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the bloom text object.", L"Error", MB_OK);
+		return false;
+	}
+
+	// 안개 상태 글자 (블룸 아래 줄). 내용은 Frame에서 m_fogTextDirty일 때 채운다
+	sprintf_s(m_fogText, "Fog");
+	m_FogText = new TextClass;
+	result = m_FogText->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(),
+		screenWidth, screenHeight, 32, m_Font, m_fogText, 10, 100, 0.7f, 0.8f, 1.0f);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the fog text object.", L"Error", MB_OK);
 		return false;
 	}
 
@@ -699,6 +711,12 @@ void ApplicationClass::Shutdown()
 		delete m_BloomText;
 		m_BloomText = 0;
 	}
+	if (m_FogText)
+	{
+		m_FogText->Shutdown();
+		delete m_FogText;
+		m_FogText = 0;
+	}
 
 	if (m_FpsText)
 	{
@@ -816,6 +834,18 @@ bool ApplicationClass::Frame(InputClass* Input)
 		m_bloomTextDirty = false;
 	}
 
+	if (m_fogTextDirty)
+	{
+		sprintf_s(m_fogText, "Fog %s D %.3f", (m_fogMode == FogMode::Distance) ? "A  " : "OFF", m_fogDensity);
+		result = m_FogText->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_fogText,
+			10, 100, 0.7f, 0.8f, 1.0f);
+		if (!result)
+		{
+			return false;
+		}
+		m_fogTextDirty = false;
+	}
+
 	if (m_exposure != m_lastExposure)
 	{
 		sprintf_s(m_exposureText, "Exposure: %.2f", m_exposure);
@@ -888,7 +918,7 @@ bool ApplicationClass::RenderReflectionToTexture()
 			m_sceneObjects[i].model->GetIndexCount(),
 			worldMatrix, reflectionViewMatrix, projectionMatrix,
 			m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling,
-			XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), m_fogDensity, m_fogColor);
+			XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), GetDrawFogDensity(), m_fogColor);
 		if (!result)
 		{
 			return false;
@@ -914,7 +944,7 @@ bool ApplicationClass::RenderReflectionToTexture()
 			worldMatrix, reflectionViewMatrix, projectionMatrix,
 			neon.mask,                 // 네온 모양 마스크 (Neon.hlsl t0 maskTexture)
 			neon.color, neon.intensity,
-			XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), m_fogColor, m_fogDensity);
+			XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), m_fogColor, GetDrawFogDensity());
 		if (!result)
 		{
 			return false;
@@ -993,6 +1023,21 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	if (strength > 5.0f) strength = 5.0f;
 	if (m_bloomThreshold < 0.0f) m_bloomThreshold = 0.0f;
 	if (m_bloomThreshold > 5.0f) m_bloomThreshold = 5.0f;
+
+	// ===== 안개 키 (8-4) =====
+	// F: 안개 모드 바꾸기 (OFF ↔ A 거리 안개). 나중에 C(카드), D(볼류메트릭)를 여기에 이어 붙인다
+	bool fogKey = Input->IsKeyDown(DIK_F);
+	if (fogKey && !m_prevFogKey)
+	{
+		m_fogMode = (m_fogMode == FogMode::Off) ? FogMode::Distance : FogMode::Off;
+		m_fogTextDirty = true;
+	}
+	m_prevFogKey = fogKey;
+	// [ / ]: 안개 밀도 σ (누르고 있는 동안 계속 바뀜). 0이면 T = 1이라 안개 없음과 같다
+	if (Input->IsKeyDown(DIK_LBRACKET)) { m_fogDensity -= 0.001f; m_fogTextDirty = true; }
+	if (Input->IsKeyDown(DIK_RBRACKET)) { m_fogDensity += 0.001f; m_fogTextDirty = true; }
+	if (m_fogDensity < 0.0f) m_fogDensity = 0.0f;
+	if (m_fogDensity > 0.5f) m_fogDensity = 0.5f;
 
 #if NEONALLEY_DEBUG_KEYS
 	// ===== 실험용 키 (NEONALLEY_DEBUG_KEYS가 1일 때만. ApplicationClass.h 맨 위 참고) =====
@@ -1090,7 +1135,7 @@ bool ApplicationClass::Render()
 				m_rippleNormal->GetTexture(),
 				m_rippleTime, m_rippleScale,
 				m_reflectionStrength, m_camPos,
-				m_fogDensity, m_fogColor);   // 반사 세기 (Floor.hlsl PS b3), 카메라 위치·안개 밀도·안개색 (PS b4)
+				GetDrawFogDensity(), m_fogColor);   // 반사 세기 (Floor.hlsl PS b3), 카메라 위치·안개 밀도·안개색 (PS b4)
 
 			// t1 풀기: 다음 프레임 반사 패스가 m_ReflectionRT를 렌더 타깃으로 쓸 때 SRV로 꽂혀 있으면 안 됨
 			ID3D11ShaderResourceView* nullSRV = nullptr;
@@ -1102,7 +1147,7 @@ bool ApplicationClass::Render()
 				m_sceneObjects[i].model->GetIndexCount(),
 				worldMatrix, viewMatrix, projectionMatrix,
 				m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling,
-				m_camPos, m_fogDensity, m_fogColor);
+				m_camPos, GetDrawFogDensity(), m_fogColor);
 		}
 
 		if (!result)
@@ -1128,7 +1173,7 @@ bool ApplicationClass::Render()
 			worldMatrix, viewMatrix, projectionMatrix,
 			neon.mask,                 // 네온 모양 마스크 (Neon.hlsl t0 maskTexture)
 			neon.color, neon.intensity,
-			m_camPos, m_fogColor, m_fogDensity);
+			m_camPos, m_fogColor, GetDrawFogDensity());
 		if (!result)
 		{
 			return false;
@@ -1158,7 +1203,7 @@ bool ApplicationClass::Render()
 			XMMatrixIdentity(), viewMatrix, projectionMatrix,
 			m_RainQuad->GetTexture(), XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f,
 			m_camPos, XMFLOAT2(0.002f, 0.3f),
-			m_Rain->GetFallOffset(), m_Rain->GetBoxSize(), m_fogDensity);
+			m_Rain->GetFallOffset(), m_Rain->GetBoxSize(), GetDrawFogDensity());
 		if (!result)
 		{ 
 			m_Direct3D->TurnZBufferOff();          // 실패해도 상태는 되돌려 둔다 (블룸 3-A와 같은 방식)
@@ -1330,6 +1375,15 @@ bool ApplicationClass::Render()
 	result = m_FontShader->Render(m_Direct3D->GetDeviceContext(), m_BloomText->GetIndexCount(),
 		worldMatrix, m_baseViewMatrix, orthoMatrix,
 		m_Font->GetTexture(), m_BloomText->GetPixelColor());
+	if (!result)
+	{
+		return false;
+	}
+	// 안개 상태 글자
+	m_FogText->Render(m_Direct3D->GetDeviceContext());
+	result = m_FontShader->Render(m_Direct3D->GetDeviceContext(), m_FogText->GetIndexCount(),
+		worldMatrix, m_baseViewMatrix, orthoMatrix,
+		m_Font->GetTexture(), m_FogText->GetPixelColor());
 	if (!result)
 	{
 		return false;

@@ -200,6 +200,14 @@ private:
 	/////// 안개 ///////
 	XMFLOAT3 m_fogColor = XMFLOAT3(0.02f, 0.025f, 0.04f);
 	float m_fogDensity = 0.05f;
+	enum class FogMode { Off, Distance };   // 안개 그리는 방식. 나중에 Card(C), Volume(D)를 추가
+	FogMode m_fogMode = FogMode::Distance;
+	bool    m_prevFogKey = false;           // F키 "누른 순간" 판단용
+	// 셰이더에 넘길 밀도: A 모드일 때만 m_fogDensity, OFF면 0 (T = e^0 = 1 → 안개 없음, 셰이더는 그대로)
+	float GetDrawFogDensity() const { return (m_fogMode == FogMode::Distance) ? m_fogDensity : 0.0f; }
+	char       m_fogText[32];              // "Fog OFF D 0.050" (15글자) + 여유
+	TextClass* m_FogText;
+	bool       m_fogTextDirty = true;      // 값이 바뀌었을 때만 글자를 다시 만든다 (처음엔 꼭 한 번)
 
 	/////// 텍스트 렌더링용 객체들 ///////
 	FontShaderClass* m_FontShader;
