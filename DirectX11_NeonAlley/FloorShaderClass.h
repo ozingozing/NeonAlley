@@ -61,6 +61,14 @@ private:
 		float padding;                  // 76~79 (16바이트 배수 맞추기)
 	};
 
+	struct FogBufferType
+	{
+		XMFLOAT3 cameraPos;
+		float fogDensity;
+		XMFLOAT3 fogColor;
+		float fogPadding;
+	};
+
 public:
 	// 생성자, 복사 생성자, 소멸자
 	FloorShaderClass();
@@ -79,9 +87,8 @@ public:
 		XMMATRIX, ID3D11ShaderResourceView*,
 		ID3D11ShaderResourceView* ,
 		ID3D11ShaderResourceView*,
-		float,
-		float,
-		float);
+		float, float, float,
+		XMFLOAT3, float, XMFLOAT3);
 private:
 	// 셰이더 파일을 초기화하는 함수
 	bool InitializeShader(ID3D11Device*, HWND, WCHAR*, WCHAR*);
@@ -97,9 +104,8 @@ private:
 		XMMATRIX, ID3D11ShaderResourceView*,
 		ID3D11ShaderResourceView*,
 		ID3D11ShaderResourceView*,
-		float,
-		float, 
-		float);
+		float, float, float,
+		XMFLOAT3, float, XMFLOAT3);
 	// 셰이더를 사용하여 렌더링하는 함수
 	void RenderShader(ID3D11DeviceContext*, int);
 
@@ -111,6 +117,7 @@ private:
 	ID3D11Buffer* m_matrixBuffer;
 	ID3D11Buffer* m_uvBuffer;
 	ID3D11Buffer* m_reflectionBuffer;
+	ID3D11Buffer* m_fogBuffer;
 
 	// 샘플러 상태 두 개
 	// m_sampleState: 바닥 텍스처용 (Wrap, s0) / m_clampSampleState: 반사 텍스처용 (Clamp, s1)

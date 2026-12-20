@@ -888,7 +888,7 @@ bool ApplicationClass::RenderReflectionToTexture()
 			m_sceneObjects[i].model->GetIndexCount(),
 			worldMatrix, reflectionViewMatrix, projectionMatrix,
 			m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling,
-			m_camPos, m_fogDensity, m_fogColor);
+			XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), m_fogDensity, m_fogColor);
 		if (!result)
 		{
 			return false;
@@ -1088,7 +1088,8 @@ bool ApplicationClass::Render()
 				m_puddleMask->GetTexture(),
 				m_rippleNormal->GetTexture(),
 				m_rippleTime, m_rippleScale,
-				m_reflectionStrength);   // 반사 세기 (Floor.hlsl PS b3)
+				m_reflectionStrength, m_camPos,
+				m_fogDensity, m_fogColor);   // 반사 세기 (Floor.hlsl PS b3), 카메라 위치·안개 밀도·안개색 (PS b4)
 
 			// t1 풀기: 다음 프레임 반사 패스가 m_ReflectionRT를 렌더 타깃으로 쓸 때 SRV로 꽂혀 있으면 안 됨
 			ID3D11ShaderResourceView* nullSRV = nullptr;

@@ -83,6 +83,14 @@ cbuffer ReflectionBufferType : register(b3)
     float padding; // 오프셋 76
 };
 
+cbuffer FogBufferType : register(b4)
+{
+    float3 cameraPos;
+    float fogDensity;
+    float3 fogColor;
+    float fogPadding;
+};
+
 // 빗방울 고리 하나의 높이 (6주차)
 // d = 고리 중심까지 거리(칸 단위, 칸 반폭 = 0.5), t = 고리 나이(1초 동안 0 → 1)
 // 높이 1번 + 기울기 2번(d ± e), 같은 계산을 여러 번 써서 함수로 뺐다
@@ -247,7 +255,14 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     
     // 마른 곳은 반사 없음(0), 웅덩이는 reflectionStrength(0.7, ApplicationClass.h)
     float reflWeight = lerp(0.0f, reflectionStrength, wet);
-    textureColor.rgb += reflection * reflWeight;
+    //textureColor.rgb += reflection * reflWeight;
+    
+    float3 frontT = exp(-length(input.worldPos - cameraPos) * fogDensity);
+    textureColor.rgb = 
+        frontT * textureColor.rgb + 
+        reflWeight * reflection +
+        (1 - reflWeight) * (1 - frontT) * fogColor;
+    
     
     return textureColor;
 }

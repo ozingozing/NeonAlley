@@ -13,6 +13,8 @@ FloorShaderClass::FloorShaderClass()
 	m_matrixBuffer = 0;
 	m_uvBuffer = 0;
 	m_reflectionBuffer = 0;
+	m_fogBuffer = 0;
+
 	// 새로운 샘플러 변수가 클래스 생성자에서 null로 설정됩니다.
 	m_sampleState = 0;
 	m_clampSampleState = 0;
@@ -79,8 +81,8 @@ bool FloorShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount
 	ID3D11ShaderResourceView* reflectionView,
 	ID3D11ShaderResourceView* puddleMask,
 	ID3D11ShaderResourceView* rippleNormal,
-	float rippleTime, float rippleScale,
-	float reflectionStrength)
+	float rippleTime, float rippleScale, float reflectionStrength, 
+	XMFLOAT3 cameraPos, float fogDensity, XMFLOAT3 fogColor)
 {
 	bool result;
 
@@ -95,7 +97,7 @@ bool FloorShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount
 		puddleMask,
 		rippleNormal,
 		rippleTime, rippleScale,
-		reflectionStrength);
+		reflectionStrength, cameraPos, fogDensity, fogColor);
 	if (!result)
 	{
 		return false;
@@ -119,6 +121,7 @@ bool FloorShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* 
 	D3D11_BUFFER_DESC matrixBufferDesc;
 	D3D11_BUFFER_DESC uvBufferDesc;
 	D3D11_BUFFER_DESC reflectionBufferDesc;
+	D3D11_BUFFER_DESC fogBufferDesc;
 	// 이 함수에서 설정될 텍스처 샘플러의 설명을 담을 새로운 변수입니다.
 	D3D11_SAMPLER_DESC samplerDesc;
 
@@ -268,6 +271,19 @@ bool FloorShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* 
 		return  false;
 	}
 
+	fogBufferDesc.Usage = D3D11_USAGE_DYNAMIC;
+	fogBufferDesc.ByteWidth = sizeof(FogBufferType);
+	fogBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	fogBufferDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+	fogBufferDesc.MiscFlags = 0;
+	fogBufferDesc.StructureByteStride = 0;
+
+	result = device->CreateBuffer(&fogBufferDesc, NULL, &m_fogBuffer);
+	if (FAILED(result))
+	{
+		return  false;
+	}
+
 	// 여기서 샘플러 상태 설명을 설정한 후 픽셀 셰이더에 전달할 수 있습니다.
 	// 텍스처 샘플러 설명에서 가장 중요한 요소는 Filter입니다. Filter는 폴리곤 면에 텍스처의 최종 모습을 만들기 위해 어떤 픽셀을 사용하거나 결합할지를 결정합니다.
 	// 여기서는 처리 비용이 더 많이 들지만 최고의 시각적 결과를 제공하는 D3D11_FILTER_MIN_MAG_MIP_LINEAR를 사용합니다.
@@ -320,6 +336,12 @@ void FloorShaderClass::ShutdownShader()
 	{
 		m_sampleState->Release();
 		m_sampleState = 0;
+	}
+
+	if (m_fogBuffer)
+	{
+		m_fogBuffer->Release();
+		m_fogBuffer = 0;
 	}
 
 	// 반사 상수 버퍼를 해제합니다.
@@ -416,13 +438,16 @@ bool FloorShaderClass::SetShaderParameters(
 	ID3D11ShaderResourceView* puddleMask,
 	ID3D11ShaderResourceView* rippleNormal,
 	float rippleTime, float rippleScale,
-	float reflectionStrength)
+	float reflectionStrength,
+	XMFLOAT3 cameraPos, float fogDensity,
+	XMFLOAT3 fogColor)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
 	MatrixBufferType* dataPtr;
 	UvBufferType* uvDataPtr;
 	ReflectionBufferType* reflectDataPtr;
+	FogBufferType* fogDataPtr;
 	unsigned int bufferNumber;
 
 	// 셰이더를 준비하기 위해 행렬들을 전치(Transpose)합니다.
@@ -489,6 +514,20 @@ bool FloorShaderClass::SetShaderParameters(
 	// 반사 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_reflectionBuffer, 0);
 
+	result = deviceContext->Map(m_fogBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	fogDataPtr = (FogBufferType*)mappedResource.pData;
+
+	fogDataPtr->cameraPos = cameraPos;
+	fogDataPtr->fogDensity = fogDensity;
+	fogDataPtr->fogColor = fogColor;
+	fogDataPtr->fogPadding = float(0);
+
+	deviceContext->Unmap(m_fogBuffer, 0);
 
 	// 버텍스 셰이더에서 상수 버퍼의 위치를 설정합니다.
 	bufferNumber = 0;
@@ -504,6 +543,9 @@ bool FloorShaderClass::SetShaderParameters(
 	bufferNumber = 3;
 	deviceContext->VSSetConstantBuffers(bufferNumber, 1, &m_reflectionBuffer);
 	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_reflectionBuffer);
+
+	bufferNumber = 4;
+	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_fogBuffer);
 
 	// 바닥 텍스처를 픽셀 셰이더 t0에 설정합니다.
 	deviceContext->PSSetShaderResources(0, 1, &texture);
