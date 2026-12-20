@@ -41,7 +41,7 @@ cbuffer NeonBuffer : register(b1)
     float intensity;
 };
 
-cbuffer FogBufferType : register(b2)
+cbuffer FogBufferType : register(b3)
 {
     float3 cameraPos;
     float fogDensity;

@@ -424,7 +424,7 @@ bool NeonShaderClass::SetShaderParameters(
 	// 픽셀 셰이더에 상수 버퍼를 설정합니다.
 	bufferNumber = 1;
 	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_neonBuffer);
-	bufferNumber = 2;
+	bufferNumber = 3;
 	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_fogBuffer);
 	
 	// 픽셀 셰이더에 텍스처와 마스크를 설정합니다.
