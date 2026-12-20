@@ -3,6 +3,17 @@
 ////////////////////////////////////////////////////////////////////////////////
 #include "ApplicationClass.h"
 
+static const ApplicationClass::CamKey kCamPath[] =
+{
+	{  0.0f, XMFLOAT3(0.0f, 1.7f, -15.0f),  0.0f, 0.0f },   // K0 시작
+	{  4.0f, XMFLOAT3(0.0f, 1.7f,  -10.0f), 10.0f, 0.0f },   // K1 BAR 쪽으로 고개 (z −7에서 정면은 23.6°)
+	{  8.0f, XMFLOAT3(0.0f, 1.7f,  -5.0f),  -5.0f, 0.0f },   // K2 지나가며 다시 앞으로
+	{ 12.0f, XMFLOAT3(0.0f, 1.7f,   0.0f),  0.0f, 0.0f },   // K4
+	{ 16.0f, XMFLOAT3(0.0f, 1.7f,   5.0f),  0.0f, 0.0f },   // K5
+	{ 20.0f, XMFLOAT3(0.0f, 1.7f,   10.0f),  0.0f, 0.0f },   // K6
+};
+static const int kCamKeyCount = sizeof(kCamPath) / sizeof(kCamPath[0]);
+
 ApplicationClass::ApplicationClass()
 {
 	// 기본
@@ -68,6 +79,31 @@ ApplicationClass::ApplicationClass(const ApplicationClass& other)
 
 ApplicationClass::~ApplicationClass()
 {
+}
+
+void ApplicationClass::SampleCamPath(float t, XMFLOAT3& pos, float& yaw, float& pitch)
+{
+	for (int i = 0; i + 1 < kCamKeyCount; i++)
+	{
+		if (kCamPath[i].t <= t &&
+			kCamPath[i + 1].t > t)
+		{
+			float s = (t - kCamPath[i].t) / (kCamPath[i + 1].t - kCamPath[i].t);
+			
+			CamKey a = kCamPath[i];
+			CamKey b = kCamPath[i + 1];
+			
+			XMStoreFloat3(&pos, XMVectorLerp(XMLoadFloat3(&a.pos), XMLoadFloat3(&b.pos), s));
+			yaw = a.yaw + (b.yaw - a.yaw) * s;
+			pitch = a.pitch + (b.pitch - a.pitch) * s;
+
+			return;
+		}
+	}
+
+	// 여기까지 왔으면 t가 마지막 키 이후 → 마지막 키 값 그대로
+	const CamKey& last = kCamPath[kCamKeyCount - 1];
+	pos = last.pos; yaw = last.yaw; pitch = last.pitch;
 }
 
 // The model initialization now takes
@@ -781,10 +817,11 @@ bool ApplicationClass::Frame(InputClass* Input)
 		return false;
 	}
 
-	UpdateCamera(Input);
-
 	// 지난 프레임 이후 흐른 시간(초)을 잰다. 아래 m_Timer->GetTime()이 이 값을 돌려준다
+	// (8-5: UpdateCamera의 카메라 경로 재생이 이번 프레임 dt를 쓰므로 먼저 잰다)
 	m_Timer->Frame();
+
+	UpdateCamera(Input);
 
 	// 매 프레임 한 번씩 센다. 1초가 지나면 FpsClass가 그 개수를 FPS로 확정한다
 	m_Fps->Frame();
@@ -1085,9 +1122,25 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	if (m_reflectionStrength > 1.0f) m_reflectionStrength = 1.0f;
 #endif
 
+	// 4. 카메라 경로 재생 (8-5). P: 처음부터 재생 / 멈춤
+	//    재생 중에는 경로가 위치·각도를 덮어쓰고, 끝나면 마지막 키 자리에서 다시 손으로 움직인다
+	bool camPathKey = Input->IsKeyDown(DIK_P);
+	if (camPathKey && !m_prevCamPathKey)
+	{
+		m_camPathPlaying = !m_camPathPlaying;
+		m_camPathTime = 0.0f;
+	}
+	m_prevCamPathKey = camPathKey;
+	if (m_camPathPlaying)
+	{
+		m_camPathTime += m_Timer->GetTime();   // 실제 흐른 초 (FPS가 달라도 "몇 초에 어디"는 같다)
+		SampleCamPath(m_camPathTime, m_camPos, m_yaw, m_pitch);
+		if (m_camPathTime >= kCamPath[kCamKeyCount - 1].t) m_camPathPlaying = false;
+	}
+
 	// 5. 카메라에 적용
-	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
+	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
+	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
 	m_Camera->Render();
 }
 

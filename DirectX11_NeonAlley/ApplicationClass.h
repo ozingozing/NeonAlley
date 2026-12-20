@@ -100,10 +100,16 @@ public:
 		ID3D11ShaderResourceView* mask; // 네온 모양 마스크 텍스처 (튜브, 간판 등)
 	};
 
+	// 키프레임 하나
+	struct CamKey { float t; XMFLOAT3 pos; float yaw; float pitch; };
+
 public:
 	ApplicationClass();
 	ApplicationClass(const ApplicationClass&);
 	~ApplicationClass();
+
+	// 카메라 워크
+	void SampleCamPath(float t, XMFLOAT3& pos, float& yaw, float& pitch);
 
 	bool Initialize(int, int, HWND);
 	void Shutdown();
@@ -126,6 +132,11 @@ private:
 	CameraClass* m_Camera;
 	TimerClass* m_Timer;
 	FpsClass* m_Fps;
+
+	//////// 카메라 워크 ////////
+	bool  m_camPathPlaying = false;   // P로 켜고 끔. 켜져 있으면 kCamPath가 카메라를 움직인다
+	float m_camPathTime = 0.0f;       // 재생 시작 후 흐른 초
+	bool  m_prevCamPathKey = false;   // P키 "누른 순간" 판단용
 
 	/////// HDR · 톤매핑 ///////
 	RenderTextureClass* m_SceneRT;
@@ -199,7 +210,7 @@ private:
 
 	/////// 안개 ///////
 	XMFLOAT3 m_fogColor = XMFLOAT3(0.02f, 0.025f, 0.04f);
-	float m_fogDensity = 0.05f;
+	float m_fogDensity = 0.075f;
 	enum class FogMode { Off, Distance };   // 안개 그리는 방식. 나중에 Card(C), Volume(D)를 추가
 	FogMode m_fogMode = FogMode::Distance;
 	bool    m_prevFogKey = false;           // F키 "누른 순간" 판단용
