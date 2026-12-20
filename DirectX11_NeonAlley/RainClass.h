@@ -35,7 +35,7 @@ private:
     std::vector<XMFLOAT3> m_positions;
     ID3D11Buffer* m_instanceBuffer;
 
-    XMFLOAT3 m_boxSize = XMFLOAT3(16.0f, 12.0f, 16.0f);   // 카메라 중심 비 상자 크기 (x, y, z) m
+    XMFLOAT3 m_boxSize = XMFLOAT3(16.0f, 12.0f, 60.0f);   // 카메라 중심 비 상자 크기 (x, y, z) m
     float m_fallSpeed = 8;
     float m_fallOffset = 0;
 };

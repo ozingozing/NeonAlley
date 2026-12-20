@@ -1041,8 +1041,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 #endif
 
 	// 5. 카메라에 적용
-	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
+	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
+	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
 	m_Camera->Render();
 }
 
@@ -1158,7 +1158,7 @@ bool ApplicationClass::Render()
 			XMMatrixIdentity(), viewMatrix, projectionMatrix,
 			m_RainQuad->GetTexture(), XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f,
 			m_camPos, XMFLOAT2(0.002f, 0.3f),
-			m_Rain->GetFallOffset(), m_Rain->GetBoxSize());
+			m_Rain->GetFallOffset(), m_Rain->GetBoxSize(), m_fogDensity);
 		if (!result)
 		{ 
 			m_Direct3D->TurnZBufferOff();          // 실패해도 상태는 되돌려 둔다 (블룸 3-A와 같은 방식)

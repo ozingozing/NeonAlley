@@ -427,7 +427,7 @@ bool NeonShaderClass::SetShaderParameters(
 	bufferNumber = 3;
 	deviceContext->PSSetConstantBuffers(bufferNumber, 1, &m_fogBuffer);
 	
-	// 픽셀 셰이더에 텍스처와 마스크를 설정합니다.
+	// 네온 모양 마스크 텍스처를 PS t0에 꽂는다 (Neon.hlsl maskTexture)
 	deviceContext->PSSetShaderResources(0, 1, &texture);
 
 	return true;

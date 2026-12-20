@@ -66,7 +66,7 @@ bool RainInstancedShaderClass::Render(ID3D11DeviceContext* deviceContext,
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT3 neonColor, float intensity,
 	XMFLOAT3 cameraPos, XMFLOAT2 rainSize,
-	float fallOffset, XMFLOAT3 boxSize)
+	float fallOffset, XMFLOAT3 boxSize, float fogDensity)
 {
 	// 셰이더 렌더링 코드 작성
 
@@ -78,7 +78,7 @@ bool RainInstancedShaderClass::Render(ID3D11DeviceContext* deviceContext,
 		worldMatrix, viewMatrix, projectionMatrix,
 		texture, neonColor, intensity,
 		cameraPos, rainSize,
-		fallOffset, boxSize);
+		fallOffset, boxSize, fogDensity);
 	if (!result)
 	{
 		return false;
@@ -364,7 +364,7 @@ bool RainInstancedShaderClass::SetShaderParameters(
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT3 neonColor, float intensity,
 	XMFLOAT3 cameraPos, XMFLOAT2 rainSize,
-	float fallOffset, XMFLOAT3 boxSize)
+	float fallOffset, XMFLOAT3 boxSize, float fogDensity)
 {
 	// 셰이더 매개변수 설정 코드 작성
 	HRESULT result;
@@ -424,7 +424,7 @@ bool RainInstancedShaderClass::SetShaderParameters(
 	rainVSPtr->fallOffset = fallOffset;
 	
 	rainVSPtr->boxSize = boxSize;
-	rainVSPtr->padding0 = float(0.f);
+	rainVSPtr->fogDensity = fogDensity;
 	
 	rainVSPtr->rainSize = rainSize;
 	rainVSPtr->padding1 = XMFLOAT2(0.f, 0.f);

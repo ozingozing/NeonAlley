@@ -49,7 +49,7 @@ cbuffer RainBuffer : register(b1)
 cbuffer RainVSBuffer : register(b2)
 {
     float3 cameraPos; float fallOffset; // 16: 카메라 위치(빌보드 방향, 비 상자 중심), 지금까지 떨어진 거리(m, RainClass::Frame이 0~상자 높이로 되돌림)
-    float3 boxSize; float padding0; // 16: 카메라 중심 비 상자 크기 (x, y, z) m
+    float3 boxSize; float fogDensity; // 16: 카메라 중심 비 상자 크기 (x, y, z) m
     float2 rainSize; float2 padding1; // 16: 사각형 반폭, 반높이 = (0.02, 0.3)
 };
 
@@ -73,7 +73,10 @@ PixelInputType RainInstancedVertexShader(InstancedVertexInputType input)
     float3 l = toCam / boxSize; // 상자 안 위치 (−0.5 ~ 0.5)
     float edge = max(abs(l.x), max(abs(l.y), abs(l.z)));
     float fadeEdge = saturate((0.5f - edge) / 0.1f);
-    output.fade = fadeNear * fadeEdge;
+    
+    // 안개 투과율 (가산이라 색 × T만)
+    float T = exp(-length(toCam) * fogDensity);
+    output.fade = fadeNear * fadeEdge * T;
     
     // 빌보드: 카메라→빗줄기 수평 방향 d에 수직인 방향이 사각형의 "오른쪽"
     float3 d = pos - cameraPos; // (dx, dy, dz), dy는 안 씀

@@ -33,7 +33,7 @@ class RainInstancedShaderClass
 	struct RainVSBuffer
 	{
 		XMFLOAT3 cameraPos; float fallOffset;     // 떨어진 거리(m)
-		XMFLOAT3 boxSize;	float padding0;
+		XMFLOAT3 boxSize;	float fogDensity;
 		XMFLOAT2 rainSize;  XMFLOAT2 padding1;
 	};
 public:
@@ -47,7 +47,7 @@ public:
 		XMMATRIX, XMMATRIX, XMMATRIX,
 		ID3D11ShaderResourceView*, XMFLOAT3,
 		float, XMFLOAT3, XMFLOAT2,
-		float, XMFLOAT3);
+		float, XMFLOAT3, float);
 
 private:
 	bool InitializeShader(ID3D11Device*, HWND, WCHAR*, WCHAR*);
@@ -58,7 +58,7 @@ private:
 		XMMATRIX, XMMATRIX, XMMATRIX,
 		ID3D11ShaderResourceView*, XMFLOAT3,
 		float, XMFLOAT3, XMFLOAT2,
-		float, XMFLOAT3);
+		float, XMFLOAT3, float);
 	void RenderShader(ID3D11DeviceContext*, int, int);
 
 private:
