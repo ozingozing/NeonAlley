@@ -61,6 +61,9 @@ ApplicationClass::ApplicationClass()
 	m_RainQuad = 0;
 	m_Rain = 0;
 
+	// 안개
+	m_FogCardShader = 0;
+
 	// 텍스트 UI
 	m_FontShader = 0;
 	m_Font = 0;
@@ -517,6 +520,15 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+	// ===== 안개 쉐이더 =====
+	m_FogCardShader = new FogCardShaderClass;
+	result = m_FogCardShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the fog card shader object.", L"Error", MB_OK);
+		return false;
+	}
+
 	// ============== 시간: 타이머, FPS (Frame 첫 경과 시간이 짧도록 맨 마지막에 시작) ==============
 	// Create and initialize the timer object.
 	m_Timer = new TimerClass;
@@ -547,6 +559,13 @@ void ApplicationClass::Shutdown()
 		m_Timer = 0;
 	}
 
+	// ============== 안개 ==============
+	if (m_FogCardShader)
+	{
+		m_FogCardShader->Shutdown();
+		delete m_FogCardShader;
+		m_FogCardShader = 0;
+	}
 
 	// ============== 비 ==============
 	if (m_Rain)
@@ -1139,8 +1158,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	}
 
 	// 5. 카메라에 적용
-	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
+	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
+	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
 	m_Camera->Render();
 }
 
@@ -1238,6 +1257,29 @@ bool ApplicationClass::Render()
 
 	// 전체 화면 삼각형 패스들(블룸, 톤맵)은 가림 판단이 필요 없으므로 깊이 버퍼를 끕니다.
 	m_Direct3D->TurnZBufferOff();
+
+	// ===== 안개 카드 (C-2a): 한 장 =====
+	m_Direct3D->EnableAlphaBlending();      // 화면 = 카드색 × a + 뒤 색 × (1 − a)
+	m_Direct3D->TurnZBufferReadOnly();      // 벽에는 가려지고, 깊이는 안 쓴다
+
+	m_RainQuad->Render(m_Direct3D->GetDeviceContext());   // square.txt 사각형을 같이 쓴다
+
+	result = m_FogCardShader->Render(m_Direct3D->GetDeviceContext(),
+		m_RainQuad->GetIndexCount(),
+		viewMatrix, projectionMatrix,
+		m_camPos,
+		XMFLOAT3(0.0f, 0.3f, -5.0f),        // 카드 중심
+		XMFLOAT2(2.0f, 1.5f),               // 반폭, 반높이 (m)
+		XMFLOAT3(0.30f, 0.36f, 0.48f),      // 카드 색
+		0.5f);                              // 가장 진한 곳의 불투명도
+
+	// 성공하든 실패하든 상태는 되돌린다
+	m_Direct3D->TurnZBufferOff();
+	m_Direct3D->DisableAlphaBlending();
+	if (!result)
+	{
+		return false;
+	}
 
 	// ===== 비 그려보기 =====
 	m_Direct3D->EnableAdditiveBlending();

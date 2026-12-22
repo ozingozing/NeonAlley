@@ -39,6 +39,7 @@
 #include "RainShaderClass.h"
 #include "RainInstancedShaderClass.h"
 #include "RainClass.h"
+#include "FogCardShaderClass.h"
 
 /////////////
 // GLOBALS //
@@ -209,6 +210,7 @@ private:
 	static const bool kUseInstancing = true;
 
 	/////// 안개 ///////
+	FogCardShaderClass* m_FogCardShader;
 	XMFLOAT3 m_fogColor = XMFLOAT3(0.02f, 0.025f, 0.04f);
 	float m_fogDensity = 0.075f;
 	enum class FogMode { Off, Distance };   // 안개 그리는 방식. 나중에 Card(C), Volume(D)를 추가
