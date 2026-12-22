@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 ////////////////////////////////////////////////////////////////////////////////
 // Filename: rendertextureclass.h
 ////////////////////////////////////////////////////////////////////////////////
@@ -34,9 +34,12 @@ public:
     void Shutdown();
 
     void SetRenderTarget(ID3D11DeviceContext* context);      // 그리기 목적지를 이 텍스처로
+    ID3D11ShaderResourceView* GetShaderResourceView();       // 결과를 텍스처로 꺼내기
+    ID3D11ShaderResourceView* GetDepthSRV();
+    void SetRenderTargetReadOnlyDepth(ID3D11DeviceContext*);   // 색은 쓰고 깊이는 읽기 전용으로 꽂기
+    
     void ClearRenderTarget(ID3D11DeviceContext* context,
         float r, float g, float b, float a);
-    ID3D11ShaderResourceView* GetShaderResourceView();       // 결과를 텍스처로 꺼내기
 
     void GetProjectionMatrix(XMMATRIX& out);                 // 이 텍스처 크기에 맞춘 투영 행렬
     void GetOrthoMatrix(XMMATRIX& out);
@@ -48,8 +51,12 @@ private:
     ID3D11Texture2D* m_renderTargetTexture;             // 색상 텍스처
     ID3D11RenderTargetView* m_renderTargetView;         // 쓰기용 뷰
     ID3D11ShaderResourceView* m_shaderResourceView;     // 읽기용 뷰
+
     ID3D11Texture2D* m_depthStencilBuffer;              // 전용 깊이 버퍼
     ID3D11DepthStencilView* m_depthStencilView;         // 깊이 스텐실 뷰
+    ID3D11DepthStencilView* m_readOnlyDepthStencilView;   // 카드 그릴 때: 깊이 테스트만, 쓰기 없음
+    ID3D11ShaderResourceView* m_depthSRV;                   // 셰이더에서 깊이 읽기용
+
     D3D11_VIEWPORT            m_viewport;               // 텍스처 크기의 뷰포트
     XMMATRIX m_projectionMatrix, m_orthoMatrix;
 };
