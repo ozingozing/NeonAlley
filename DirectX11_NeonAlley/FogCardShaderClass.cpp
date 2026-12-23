@@ -44,12 +44,15 @@ void FogCardShaderClass::Shutdown()
 bool FogCardShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount,
 	XMMATRIX viewMatrix, XMMATRIX projectionMatrix,
 	XMFLOAT3 cameraPos, XMFLOAT3 cardPos, XMFLOAT2 cardSize,
-	XMFLOAT3 cardColor, float opacity)
+	XMFLOAT3 cardColor, float opacity, 
+	float fadeDistance, float nearZ, float farZ,
+	ID3D11ShaderResourceView* depthSRV)
 {
 	bool result;
 
 	result = SetShaderParameters(deviceContext, viewMatrix, projectionMatrix,
-		cameraPos, cardPos, cardSize, cardColor, opacity);
+		cameraPos, cardPos, cardSize, cardColor, opacity,
+		fadeDistance, nearZ, farZ, depthSRV);
 	if (!result)
 	{
 		return false;
@@ -238,7 +241,9 @@ void FogCardShaderClass::OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND
 bool FogCardShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 	XMMATRIX viewMatrix, XMMATRIX projectionMatrix,
 	XMFLOAT3 cameraPos, XMFLOAT3 cardPos, XMFLOAT2 cardSize,
-	XMFLOAT3 cardColor, float opacity)
+	XMFLOAT3 cardColor, float opacity,
+	float fadeDistance, float nearZ, float farZ,
+	ID3D11ShaderResourceView* depthSRV)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -270,11 +275,12 @@ bool FogCardShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 	cardPtr->cameraPos = cameraPos;
 	cardPtr->opacity = opacity;
 	cardPtr->cardPos = cardPos;
-	cardPtr->padding0 = 0.0f;
+	cardPtr->fadeDistance = fadeDistance;
 	cardPtr->cardColor = cardColor;
 	cardPtr->padding1 = 0.0f;
 	cardPtr->cardSize = cardSize;
-	cardPtr->padding2 = XMFLOAT2(0.0f, 0.0f);
+	cardPtr->nearZ = nearZ;
+	cardPtr->farZ = farZ;
 
 	deviceContext->Unmap(m_fogCardBuffer, 0);
 
@@ -282,6 +288,9 @@ bool FogCardShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 	deviceContext->VSSetConstantBuffers(0, 1, &m_matrixBuffer);
 	deviceContext->VSSetConstantBuffers(1, 1, &m_fogCardBuffer);
 	deviceContext->PSSetConstantBuffers(1, 1, &m_fogCardBuffer);
+
+	// t0: 장면 깊이 (FogCard.hlsl의 depthTexture)
+	deviceContext->PSSetShaderResources(0, 1, &depthSRV);
 
 	return true;
 }
@@ -292,4 +301,8 @@ void FogCardShaderClass::RenderShader(ID3D11DeviceContext* deviceContext, int in
 	deviceContext->VSSetShader(m_vertexShader, NULL, 0);
 	deviceContext->PSSetShader(m_pixelShader, NULL, 0);
 	deviceContext->DrawIndexed(indexCount, 0, 0);
+
+	// 다 그렸으면 t0를 비운다. 이 깊이 텍스처는 곧 다시 깊이 "쓰기"용으로 꽂힌다
+	ID3D11ShaderResourceView* nullSRV = nullptr;
+	deviceContext->PSSetShaderResources(0, 1, &nullSRV);
 }

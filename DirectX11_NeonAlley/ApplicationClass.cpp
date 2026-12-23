@@ -1261,6 +1261,7 @@ bool ApplicationClass::Render()
 	// ===== 안개 카드 (C-2a): 한 장 =====
 	m_Direct3D->EnableAlphaBlending();      // 화면 = 카드색 × a + 뒤 색 × (1 − a)
 	m_Direct3D->TurnZBufferReadOnly();      // 벽에는 가려지고, 깊이는 안 쓴다
+	m_SceneRT->SetRenderTargetReadOnlyDepth(m_Direct3D->GetDeviceContext());   // 깊이를 셰이더에서 읽는 동안 출력 쪽은 읽기 전용으로
 
 	m_RainQuad->Render(m_Direct3D->GetDeviceContext());   // square.txt 사각형을 같이 쓴다
 
@@ -1271,11 +1272,15 @@ bool ApplicationClass::Render()
 		XMFLOAT3(0.0f, 0.3f, -5.0f),        // 카드 중심
 		XMFLOAT2(2.0f, 1.5f),               // 반폭, 반높이 (m)
 		XMFLOAT3(0.30f, 0.36f, 0.48f),      // 카드 색
-		0.5f);                              // 가장 진한 곳의 불투명도
+		0.5f,                               // 가장 진한 곳의 불투명도
+		2.0f,                               // fadeDistance: 2 m 남았을 때부터 흐려진다
+		SCREEN_NEAR, SCREEN_DEPTH,          // near 0.3, far 1000
+		m_SceneRT->GetDepthSRV());          // 장면 깊이 (C-1)
 
 	// 성공하든 실패하든 상태는 되돌린다
 	m_Direct3D->TurnZBufferOff();
 	m_Direct3D->DisableAlphaBlending();
+	m_SceneRT->SetRenderTarget(m_Direct3D->GetDeviceContext());   // 원래 깊이 뷰로 되돌린다
 	if (!result)
 	{
 		return false;
