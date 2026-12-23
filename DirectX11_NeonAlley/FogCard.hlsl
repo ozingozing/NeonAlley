@@ -8,24 +8,26 @@ cbuffer MatrixBuffer : register(b0)
 
 cbuffer FogCardBuffer : register(b1) // VS와 PS가 같이 읽는다. 16 × 4 = 64바이트
 {
-    float3 cameraPos;
-    float opacity; // 카메라 위치, 가장 진한 곳의 불투명도
+    float3 cameraPos; // 카메라 위치
+    float opacity; // 가장 진한 곳의 불투명도
     
-    float3 cardPos;
-    float fadeDistance; // 뒤 물체까지 몇 m 남았을 때부터 흐려질지
-    
-    float3 cardColor;
+    float3 cardColor; // 카드 색
     float time; // 흐른 시간(초). 노이즈를 미는 데 쓴다
     
-    float2 cardSize;
+    float fadeDistance; // 뒤 물체까지 몇 m 남았을 때부터 흐려질지
     float nearZ; // 카메라 near (0.3)
     float farZ; // 카메라 far (1000)
+    float padding0;
 };
 
 struct VertexInputType
 {
     float4 position : POSITION;
     float2 tex : TEXCOORD0;
+    // 여기부터 카드마다 하나씩 (FogCardClass::InstanceType, 정점 버퍼 1번 칸)
+    float3 cardPos : TEXCOORD1;
+    float seed : TEXCOORD2;
+    float2 cardSize : TEXCOORD3;
 };
 
 struct PixelInputType
@@ -33,6 +35,8 @@ struct PixelInputType
     float4 position : SV_POSITION;
     float2 tex : TEXCOORD0;
     float viewZ : TEXCOORD1;
+    float2 meters : TEXCOORD2;
+    nointerpolation float seed : TEXCOORD3; // 카드 안에서는 어디나 같은 값
 };
 
 Texture2D<float> depthTexture : register(t0); // 장면 깊이 (C-1의 깊이 SRV)
@@ -85,16 +89,20 @@ PixelInputType FogCardVertexShader(VertexInputType input)
     PixelInputType output;
 
     // 카메라 쪽으로 돌려 세우기 (Rain.hlsl의 빌보드와 같은 계산)
-    float3 d = cardPos - cameraPos;
+    float3 d = input.cardPos - cameraPos;
     float3 right = normalize(float3(d.z, 0.0f, -d.x));
     float3 up = float3(0.0f, 1.0f, 0.0f);
-    float3 worldPos = cardPos + right * (input.position.x * cardSize.x)
-                              + up * (input.position.y * cardSize.y);
+    float3 worldPos = input.cardPos + right * (input.position.x * input.cardSize.x)
+                                    + up * (input.position.y * input.cardSize.y);
 
     output.position = mul(float4(worldPos, 1.0f), viewMatrix);
     output.position = mul(output.position, projectionMatrix);
     output.viewZ = output.position.w; // 투영 뒤 w = 카메라에서 잰 카드 z (m)
     output.tex = input.tex;
+    
+    output.meters = (input.tex * 2.0f - 1.0f) * input.cardSize; // 카드 중심에서 몇 m 떨어졌나
+    output.seed = input.seed;
+    
     return output;
 }
 
@@ -111,8 +119,8 @@ float4 FogCardPixelShader(PixelInputType input) : SV_TARGET
     a *= fade;
     
       // 노이즈 (C-2b-1): 구름 무늬를 곱해서 덩어리로 만들기
-    float2 meters = (input.tex * 2.0f - 1.0f) * cardSize; // 카드 중심에서 몇 m 떨어졌나
-    float noise = Fbm(meters * NOISE_SCALE + time * NOISE_WIND); // 0~1 구름 무늬, 시간만큼 밀기
+    float2 seedOffset = input.seed * float2(1.0f, 1.7f); // 카드마다 무늬의 다른 자리를 읽는다
+    float noise = Fbm(input.meters * NOISE_SCALE + time * NOISE_WIND + seedOffset);
     a *= smoothstep(0.3f, 0.7f, noise); // 0.3 이하는 구멍, 0.7 이상은 꽉 참
     
     return float4(cardColor * a, a); // 색에도 a를 직접 곱한다 (프리멀티플라이드 알파)

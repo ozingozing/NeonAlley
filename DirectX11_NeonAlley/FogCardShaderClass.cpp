@@ -41,24 +41,24 @@ void FogCardShaderClass::Shutdown()
 	ShutdownShader();
 }
 
-bool FogCardShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount,
+bool FogCardShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount, int instanceCount,
 	XMMATRIX viewMatrix, XMMATRIX projectionMatrix,
-	XMFLOAT3 cameraPos, XMFLOAT3 cardPos, XMFLOAT2 cardSize,
-	XMFLOAT3 cardColor, float opacity, 
+	XMFLOAT3 cameraPos, XMFLOAT3 cardColor, float opacity, 
 	float fadeDistance, float nearZ, float farZ, float time,
 	ID3D11ShaderResourceView* depthSRV)
 {
 	bool result;
 
-	result = SetShaderParameters(deviceContext, viewMatrix, projectionMatrix,
-		cameraPos, cardPos, cardSize, cardColor, opacity,
+	result = SetShaderParameters(
+		deviceContext, viewMatrix, projectionMatrix,
+		cameraPos, cardColor, opacity,
 		fadeDistance, nearZ, farZ, time, depthSRV);
 	if (!result)
 	{
 		return false;
 	}
 
-	RenderShader(deviceContext, indexCount);
+	RenderShader(deviceContext, indexCount, instanceCount);
 
 	return true;
 }
@@ -69,7 +69,7 @@ bool FogCardShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	ID3D10Blob* errorMessage = 0;
 	ID3D10Blob* vertexShaderBuffer = 0;
 	ID3D10Blob* pixelShaderBuffer = 0;
-	D3D11_INPUT_ELEMENT_DESC polygonLayout[2];
+	D3D11_INPUT_ELEMENT_DESC polygonLayout[5];
 	unsigned int numElements;
 	D3D11_BUFFER_DESC matrixBufferDesc;
 	D3D11_BUFFER_DESC fogCardBufferDesc;
@@ -136,6 +136,31 @@ bool FogCardShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	polygonLayout[1].AlignedByteOffset = D3D11_APPEND_ALIGNED_ELEMENT;
 	polygonLayout[1].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;
 	polygonLayout[1].InstanceDataStepRate = 0;
+
+	// 여기부터 1번 슬롯: 카드 한 장마다 하나씩 (FogCardClass::InstanceType과 같은 순서)
+	polygonLayout[2].SemanticName = "TEXCOORD";                   // cardPos
+	polygonLayout[2].SemanticIndex = 1;
+	polygonLayout[2].Format = DXGI_FORMAT_R32G32B32_FLOAT;
+	polygonLayout[2].InputSlot = 1;
+	polygonLayout[2].AlignedByteOffset = 0;
+	polygonLayout[2].InputSlotClass = D3D11_INPUT_PER_INSTANCE_DATA;
+	polygonLayout[2].InstanceDataStepRate = 1;
+
+	polygonLayout[3].SemanticName = "TEXCOORD";                   // seed
+	polygonLayout[3].SemanticIndex = 2;
+	polygonLayout[3].Format = DXGI_FORMAT_R32_FLOAT;
+	polygonLayout[3].InputSlot = 1;
+	polygonLayout[3].AlignedByteOffset = D3D11_APPEND_ALIGNED_ELEMENT;
+	polygonLayout[3].InputSlotClass = D3D11_INPUT_PER_INSTANCE_DATA;
+	polygonLayout[3].InstanceDataStepRate = 1;
+
+	polygonLayout[4].SemanticName = "TEXCOORD";                   // cardSize
+	polygonLayout[4].SemanticIndex = 3;
+	polygonLayout[4].Format = DXGI_FORMAT_R32G32_FLOAT;
+	polygonLayout[4].InputSlot = 1;
+	polygonLayout[4].AlignedByteOffset = D3D11_APPEND_ALIGNED_ELEMENT;
+	polygonLayout[4].InputSlotClass = D3D11_INPUT_PER_INSTANCE_DATA;
+	polygonLayout[4].InstanceDataStepRate = 1;
 
 	numElements = sizeof(polygonLayout) / sizeof(polygonLayout[0]);
 
@@ -240,8 +265,7 @@ void FogCardShaderClass::OutputShaderErrorMessage(ID3D10Blob* errorMessage, HWND
 
 bool FogCardShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 	XMMATRIX viewMatrix, XMMATRIX projectionMatrix,
-	XMFLOAT3 cameraPos, XMFLOAT3 cardPos, XMFLOAT2 cardSize,
-	XMFLOAT3 cardColor, float opacity,
+	XMFLOAT3 cameraPos, XMFLOAT3 cardColor, float opacity,
 	float fadeDistance, float nearZ, float farZ, float time,
 	ID3D11ShaderResourceView* depthSRV)
 {
@@ -274,13 +298,12 @@ bool FogCardShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 	cardPtr = (FogCardBufferType*)mappedResource.pData;
 	cardPtr->cameraPos = cameraPos;
 	cardPtr->opacity = opacity;
-	cardPtr->cardPos = cardPos;
-	cardPtr->fadeDistance = fadeDistance;
 	cardPtr->cardColor = cardColor;
 	cardPtr->time = time;
-	cardPtr->cardSize = cardSize;
+	cardPtr->fadeDistance = fadeDistance;
 	cardPtr->nearZ = nearZ;
 	cardPtr->farZ = farZ;
+	cardPtr->padding0 = 0.0f;
 
 	deviceContext->Unmap(m_fogCardBuffer, 0);
 
@@ -295,12 +318,12 @@ bool FogCardShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 	return true;
 }
 
-void FogCardShaderClass::RenderShader(ID3D11DeviceContext* deviceContext, int indexCount)
+void FogCardShaderClass::RenderShader(ID3D11DeviceContext* deviceContext, int indexCount, int instanceCount)
 {
 	deviceContext->IASetInputLayout(m_layout);
 	deviceContext->VSSetShader(m_vertexShader, NULL, 0);
 	deviceContext->PSSetShader(m_pixelShader, NULL, 0);
-	deviceContext->DrawIndexed(indexCount, 0, 0);
+	deviceContext->DrawIndexedInstanced(indexCount, instanceCount, 0, 0, 0);   // 사각형 하나를 장수만큼
 
 	// 다 그렸으면 t0를 비운다. 이 깊이 텍스처는 곧 다시 깊이 "쓰기"용으로 꽂힌다
 	ID3D11ShaderResourceView* nullSRV = nullptr;

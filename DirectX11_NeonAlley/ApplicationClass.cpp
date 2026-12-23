@@ -63,6 +63,7 @@ ApplicationClass::ApplicationClass()
 
 	// 안개
 	m_FogCardShader = 0;
+	m_FogCard = 0;
 
 	// 텍스트 UI
 	m_FontShader = 0;
@@ -528,6 +529,13 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		MessageBox(hwnd, L"Could not initialize the fog card shader object.", L"Error", MB_OK);
 		return false;
 	}
+	m_FogCard = new FogCardClass;
+	result = m_FogCard->Initialize(m_Direct3D->GetDevice(), 20, 2026);   // 20장, 시드 2026
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the fog card object.", L"Error", MB_OK);
+		return false;
+	}
 
 	// ============== 시간: 타이머, FPS (Frame 첫 경과 시간이 짧도록 맨 마지막에 시작) ==============
 	// Create and initialize the timer object.
@@ -560,6 +568,13 @@ void ApplicationClass::Shutdown()
 	}
 
 	// ============== 안개 ==============
+	if (m_FogCard)
+	{
+		m_FogCard->Shutdown();
+		delete m_FogCard;
+		m_FogCard = 0;
+	}
+
 	if (m_FogCardShader)
 	{
 		m_FogCardShader->Shutdown();
@@ -1265,12 +1280,12 @@ bool ApplicationClass::Render()
 
 	m_RainQuad->Render(m_Direct3D->GetDeviceContext());   // square.txt 사각형을 같이 쓴다
 
+	m_FogCard->Render(m_Direct3D->GetDeviceContext());    // 1번 슬롯: 카드마다 위치·seed·크기
+
 	result = m_FogCardShader->Render(m_Direct3D->GetDeviceContext(),
-		m_RainQuad->GetIndexCount(),
+		m_RainQuad->GetIndexCount(), m_FogCard->GetCount(),
 		viewMatrix, projectionMatrix,
 		m_camPos,
-		XMFLOAT3(0.0f, 0.3f, -5.0f),        // 카드 중심
-		XMFLOAT2(2.0f, 1.5f),               // 반폭, 반높이 (m)
 		XMFLOAT3(0.30f, 0.36f, 0.48f),      // 카드 색
 		0.5f,                               // 가장 진한 곳의 불투명도
 		2.0f,                               // fadeDistance: 2 m 남았을 때부터 흐려진다

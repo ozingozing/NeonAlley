@@ -22,23 +22,21 @@ class FogCardShaderClass
 		XMMATRIX projection; // 투영 행렬
 	};
 
-	// FogCard.hlsl의 cbuffer FogCardBuffer(b1)와 같은 모양 (16 × 4 = 64바이트)
+	// FogCard.hlsl의 cbuffer FogCardBuffer(b1)와 같은 모양 (16 × 3 = 48바이트)
 	struct FogCardBufferType
 	{
 		XMFLOAT3 cameraPos;  // 카메라 위치
 		float opacity;       // 가장 진한 곳의 불투명도
-		
-		XMFLOAT3 cardPos;    // 카드 중심
-		float fadeDistance;  // 뒤 물체까지 몇 m 남았을 때부터 흐려질지
-		
+
 		XMFLOAT3 cardColor;  // 카드 색
-		float time;
-		
-		XMFLOAT2 cardSize;   // 반폭, 반높이 (m)
+		float time;          // 흐른 시간(초)
+
+		float fadeDistance;  // 뒤 물체까지 몇 m 남았을 때부터 흐려질지
 		float nearZ;         // 카메라 near
 		float farZ;          // 카메라 far
+		float padding0;
 	};
-	static_assert(sizeof(FogCardBufferType) == 64, "FogCardBufferType must be 64 bytes");
+	static_assert(sizeof(FogCardBufferType) == 48, "FogCardBufferType must be 48 bytes");
 
 public:
 	FogCardShaderClass();
@@ -46,17 +44,17 @@ public:
 	~FogCardShaderClass();
 	bool Initialize(ID3D11Device*, HWND);
 	void Shutdown();
-	// 인덱스 수, 뷰, 투영, 카메라 위치, 카드 위치, 카드 반크기, 카드 색, 불투명도,
-	// fadeDistance, near, far, 장면 깊이 SRV
-	bool Render(ID3D11DeviceContext*, int, XMMATRIX, XMMATRIX, XMFLOAT3, XMFLOAT3, XMFLOAT2, XMFLOAT3, float,
+	// 인덱스 수, 카드 장수, 뷰, 투영, 카메라 위치, 카드 색, 불투명도,
+	// fadeDistance, near, far, time, 장면 깊이 SRV
+	bool Render(ID3D11DeviceContext*, int, int, XMMATRIX, XMMATRIX, XMFLOAT3, XMFLOAT3, float,
 		float, float, float, float, ID3D11ShaderResourceView*);
 private:
 	bool InitializeShader(ID3D11Device*, HWND, WCHAR*, WCHAR*);
 	void ShutdownShader();
 	void OutputShaderErrorMessage(ID3D10Blob*, HWND, WCHAR*);
-	bool SetShaderParameters(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMFLOAT3, XMFLOAT3, XMFLOAT2, XMFLOAT3, float,
+	bool SetShaderParameters(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMFLOAT3, XMFLOAT3, float,
 		float, float, float, float, ID3D11ShaderResourceView*);
-	void RenderShader(ID3D11DeviceContext*, int);
+	void RenderShader(ID3D11DeviceContext*, int, int);
 
 private:
 	ID3D11VertexShader* m_vertexShader;

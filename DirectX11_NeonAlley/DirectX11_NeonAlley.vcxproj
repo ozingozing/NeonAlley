@@ -155,6 +155,7 @@
     <ClCompile Include="DownsampleShaderClass.cpp" />
     <ClCompile Include="FireShaderClass.cpp" />
     <ClCompile Include="FloorShaderClass.cpp" />
+    <ClCompile Include="FogCardClass.cpp" />
     <ClCompile Include="FogCardShaderClass.cpp" />
     <ClCompile Include="FogShaderClass.cpp" />
     <ClCompile Include="FontClass.cpp" />
@@ -207,6 +208,7 @@
     <ClInclude Include="DownsampleShaderClass.h" />
     <ClInclude Include="FireShaderClass.h" />
     <ClInclude Include="FloorShaderClass.h" />
+    <ClInclude Include="FogCardClass.h" />
     <ClInclude Include="FogCardShaderClass.h" />
     <ClInclude Include="FogShaderClass.h" />
     <ClInclude Include="FontClass.h" />
