@@ -45,14 +45,14 @@ bool FogCardShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCou
 	XMMATRIX viewMatrix, XMMATRIX projectionMatrix,
 	XMFLOAT3 cameraPos, XMFLOAT3 cardPos, XMFLOAT2 cardSize,
 	XMFLOAT3 cardColor, float opacity, 
-	float fadeDistance, float nearZ, float farZ,
+	float fadeDistance, float nearZ, float farZ, float time,
 	ID3D11ShaderResourceView* depthSRV)
 {
 	bool result;
 
 	result = SetShaderParameters(deviceContext, viewMatrix, projectionMatrix,
 		cameraPos, cardPos, cardSize, cardColor, opacity,
-		fadeDistance, nearZ, farZ, depthSRV);
+		fadeDistance, nearZ, farZ, time, depthSRV);
 	if (!result)
 	{
 		return false;
@@ -242,7 +242,7 @@ bool FogCardShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 	XMMATRIX viewMatrix, XMMATRIX projectionMatrix,
 	XMFLOAT3 cameraPos, XMFLOAT3 cardPos, XMFLOAT2 cardSize,
 	XMFLOAT3 cardColor, float opacity,
-	float fadeDistance, float nearZ, float farZ,
+	float fadeDistance, float nearZ, float farZ, float time,
 	ID3D11ShaderResourceView* depthSRV)
 {
 	HRESULT result;
@@ -277,7 +277,7 @@ bool FogCardShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceContext,
 	cardPtr->cardPos = cardPos;
 	cardPtr->fadeDistance = fadeDistance;
 	cardPtr->cardColor = cardColor;
-	cardPtr->padding1 = 0.0f;
+	cardPtr->time = time;
 	cardPtr->cardSize = cardSize;
 	cardPtr->nearZ = nearZ;
 	cardPtr->farZ = farZ;

@@ -1274,7 +1274,8 @@ bool ApplicationClass::Render()
 		XMFLOAT3(0.30f, 0.36f, 0.48f),      // 카드 색
 		0.5f,                               // 가장 진한 곳의 불투명도
 		2.0f,                               // fadeDistance: 2 m 남았을 때부터 흐려진다
-		SCREEN_NEAR, SCREEN_DEPTH,          // near 0.3, far 1000
+		SCREEN_NEAR, SCREEN_DEPTH,			// near 0.3, far 1000
+		m_rippleTime,						// 프레임 흐른 초를 더하고 있어서 그대로 빌려씀
 		m_SceneRT->GetDepthSRV());          // 장면 깊이 (C-1)
 
 	// 성공하든 실패하든 상태는 되돌린다
