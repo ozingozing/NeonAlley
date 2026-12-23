@@ -1,3 +1,16 @@
+// 공용 조명 (PS b2). TextureShaderClass::SetLights가 프레임마다 한 번 꽂는다. 여기서는 읽기만 한다
+#define MAX_LIGHTS 8
+
+struct PointLight
+{
+    float3 position;
+    float range;
+    float3 color;
+    float intensity;
+    float3 halfExtent; // 중심에서 한쪽 끝까지의 벡터
+    float padding;
+};
+
 // 안개 카드 셰이더 (C-2): 카메라를 바라보는 반투명 사각형
 cbuffer MatrixBuffer : register(b0)
 {
@@ -20,6 +33,14 @@ cbuffer FogCardBuffer : register(b1) // VS와 PS가 같이 읽는다. 16 × 4 = 
     float padding0;
 };
 
+// 공용 조명 (PS b2). TextureShaderClass::SetLights가 프레임마다 한 번 꽂는다. 여기서는 읽기만 한다
+cbuffer LightBufferType : register(b2)
+{
+    float3 ambientColor;
+    int lightCount;
+    PointLight pointLights[MAX_LIGHTS];
+};
+
 struct VertexInputType
 {
     float4 position : POSITION;
@@ -37,12 +58,15 @@ struct PixelInputType
     float viewZ : TEXCOORD1;
     float2 meters : TEXCOORD2;
     nointerpolation float seed : TEXCOORD3; // 카드 안에서는 어디나 같은 값
+    float3 worldPos : TEXCOORD4;
 };
 
 Texture2D<float> depthTexture : register(t0); // 장면 깊이 (C-1의 깊이 SRV)
 
 static const float NOISE_SCALE = 2.5f; // 1 m 안에 들어가는 칸 수 (클수록 덩어리가 작다)
 static const float2 NOISE_WIND = float2(0.15f, 0.05f); // 1초에 무늬를 미는 양 (칸)
+static const float FOG_BASE = 0.3f; // 네온 빛이 없을 때 카드 색을 얼마나 남길까
+static const float FOG_SCATTER = 0.4f; // 네온 빛을 얼마나 받을까
 
 // 해시: 칸 번호를 넣으면 항상 같은 0~1 값 (Floor.hlsl과 같은 함수)
 float Hash21(float2 c)
@@ -84,6 +108,32 @@ float Fbm(float2 p)
     return sum / 0.9375f; // 세기 합(0.5 + 0.25 + 0.125 + 0.0625)으로 나눠 0~1로
 }
 
+// 이 자리의 안개에 닿는 네온 빛의 합. Texture.hlsl의 점광원 계산에서 NdotL만 뺐다 (안개는 앞뒤가 없다)
+float3 FogLight(float3 worldPos)
+{
+    float3 light = float3(0.0f, 0.0f, 0.0f);
+
+    for (int i = 0; i < min(lightCount, MAX_LIGHTS); i++)
+    {
+        // 네온관(막대) 위에서 가장 가까운 점까지의 거리 d
+        float3 A = pointLights[i].position - pointLights[i].halfExtent;
+        float3 B = pointLights[i].position + pointLights[i].halfExtent;
+        float3 AB = B - A;
+        float t = saturate(dot(worldPos - A, AB) / max(dot(AB, AB), 1e-4f));
+        float d = length(A + t * AB - worldPos);
+
+        // 거리 감쇠: 퍼지는 빛 1 / (d² + 1), 반경 끝에서 window로 0
+        float x = d / pointLights[i].range;
+        float x2 = x * x;
+        float window = saturate(1.0f - x2 * x2);
+        window = window * window;
+        float atten = window / (d * d + 1.0f);
+
+        light += pointLights[i].color * pointLights[i].intensity * atten;
+    }
+    return light;
+}
+
 PixelInputType FogCardVertexShader(VertexInputType input)
 {
     PixelInputType output;
@@ -102,6 +152,7 @@ PixelInputType FogCardVertexShader(VertexInputType input)
     
     output.meters = (input.tex * 2.0f - 1.0f) * input.cardSize; // 카드 중심에서 몇 m 떨어졌나
     output.seed = input.seed;
+    output.worldPos = worldPos; // 네온까지 거리를 재는 데 쓴다
     
     return output;
 }
@@ -123,5 +174,7 @@ float4 FogCardPixelShader(PixelInputType input) : SV_TARGET
     float noise = Fbm(input.meters * NOISE_SCALE + time * NOISE_WIND + seedOffset);
     a *= smoothstep(0.3f, 0.7f, noise); // 0.3 이하는 구멍, 0.7 이상은 꽉 참
     
-    return float4(cardColor * a, a); // 색에도 a를 직접 곱한다 (프리멀티플라이드 알파)
+    // 네온 색 물들이기 (C-4): 어두운 기본색 + 이 자리에 닿는 네온 빛
+    float3 color = cardColor * FOG_BASE + FogLight(input.worldPos) * FOG_SCATTER;
+    return float4(color * a, a); // 색에도 a를 직접 곱한다 (프리멀티플라이드 알파)
 }
