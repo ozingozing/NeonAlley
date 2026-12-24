@@ -282,6 +282,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+	//////////////// 0번 = 색, 1번 = 노멀맵 (Initialize에 넣은 순서) ////////////////
 	// 벽돌 상자: 모양은 cube.txt 그대로, 텍스처만 벽돌
 	strcpy_s(textureFilename1, "../Resource/NeonAlleyProject/textures/brick_wall_10_diff_2k.jpg");
 	m_BrickCube = new ModelClass;
@@ -295,8 +296,9 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	// 바닥 상자: 모양은 cube.txt 그대로, 텍스처만 아스팔트
 	strcpy_s(modelFilename, "../Resource/cube.txt");
 	strcpy_s(textureFilename1, "../Resource/NeonAlleyProject/textures/asphalt_02_diff_2k.jpg");
+	char floorNormalFilename[] = "../Resource/NeonAlleyProject/textures/asphalt_02_nor_dx_2k.png";
 	m_FloorCube = new ModelClass;
-	result = m_FloorCube->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), modelFilename, textureFilename1);
+	result = m_FloorCube->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), modelFilename, textureFilename1, floorNormalFilename);
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the floor cube model object.", L"Error", MB_OK);
@@ -1342,7 +1344,9 @@ bool ApplicationClass::Render()
 				m_rippleNormal->GetTexture(),
 				m_rippleTime, m_rippleScale,
 				m_reflectionStrength, m_camPos,
-				GetDrawFogDensity(), m_fogColor);   // 반사 세기 (Floor.hlsl PS b3), 카메라 위치·안개 밀도·안개색 (PS b4)
+				GetDrawFogDensity(), m_fogColor,
+				m_normalMapEnabled ? m_sceneObjects[i].model->GetTexture(1) : m_flatNormal->GetTexture());
+				// 반사 세기 (Floor.hlsl PS b3), 카메라 위치·안개 밀도·안개색 (PS b4)
 
 			// t1 풀기: 다음 프레임 반사 패스가 m_ReflectionRT를 렌더 타깃으로 쓸 때 SRV로 꽂혀 있으면 안 됨
 			ID3D11ShaderResourceView* nullSRV = nullptr;

@@ -82,7 +82,8 @@ bool FloorShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount
 	ID3D11ShaderResourceView* puddleMask,
 	ID3D11ShaderResourceView* rippleNormal,
 	float rippleTime, float rippleScale, float reflectionStrength, 
-	XMFLOAT3 cameraPos, float fogDensity, XMFLOAT3 fogColor)
+	XMFLOAT3 cameraPos, float fogDensity, XMFLOAT3 fogColor,
+	ID3D11ShaderResourceView* normalMap)
 {
 	bool result;
 
@@ -97,7 +98,8 @@ bool FloorShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount
 		puddleMask,
 		rippleNormal,
 		rippleTime, rippleScale,
-		reflectionStrength, cameraPos, fogDensity, fogColor);
+		reflectionStrength, cameraPos, fogDensity, fogColor,
+		normalMap);
 	if (!result)
 	{
 		return false;
@@ -116,7 +118,7 @@ bool FloorShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* 
 	ID3D10Blob* errorMessage;
 	ID3D10Blob* vertexShaderBuffer;
 	ID3D10Blob* pixelShaderBuffer;
-	D3D11_INPUT_ELEMENT_DESC polygonLayout[3];
+	D3D11_INPUT_ELEMENT_DESC polygonLayout[5];
 	unsigned int numElements;
 	D3D11_BUFFER_DESC matrixBufferDesc;
 	D3D11_BUFFER_DESC uvBufferDesc;
@@ -209,6 +211,12 @@ bool FloorShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* 
 	polygonLayout[2].AlignedByteOffset = D3D11_APPEND_ALIGNED_ELEMENT;	// UV 바로 뒤 (위치 12 + UV 8 = 20바이트 지점)
 	polygonLayout[2].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;		// 정점마다 다른 값 (인스턴스마다가 아님)
 	polygonLayout[2].InstanceDataStepRate = 0;							// 정점 데이터라서 0
+	// 탄젠트(T), 바이노멀(B)
+	polygonLayout[3] = polygonLayout[2];
+	polygonLayout[3].SemanticName = "TANGENT";
+
+	polygonLayout[4] = polygonLayout[2];
+	polygonLayout[4].SemanticName = "BINORMAL";
 
 	// 레이아웃의 요소 개수를 얻습니다.
 	numElements = sizeof(polygonLayout) / sizeof(polygonLayout[0]);
@@ -439,8 +447,8 @@ bool FloorShaderClass::SetShaderParameters(
 	ID3D11ShaderResourceView* rippleNormal,
 	float rippleTime, float rippleScale,
 	float reflectionStrength,
-	XMFLOAT3 cameraPos, float fogDensity,
-	XMFLOAT3 fogColor)
+	XMFLOAT3 cameraPos, float fogDensity, XMFLOAT3 fogColor,
+	ID3D11ShaderResourceView* normalMap)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -557,7 +565,9 @@ bool FloorShaderClass::SetShaderParameters(
 
 	// 물결 노멀맵을 픽셀 셰이더 t3에 설정합니다. (Floor.hlsl의 rippleNormal : register(t3), Wrap 샘플러 s0로 읽음)
 	deviceContext->PSSetShaderResources(3, 1, &rippleNormal);
-
+	
+	// 아스팔트 노멀맵을 픽셀 셰이더 t4에 설정합니다.
+	deviceContext->PSSetShaderResources(4, 1, &normalMap);
 	return true;
 }
 // RenderShader는 폴리곤을 렌더링하기 위해 셰이더 테크닉을 호출합니다.

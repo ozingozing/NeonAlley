@@ -88,7 +88,8 @@ public:
 		ID3D11ShaderResourceView* ,
 		ID3D11ShaderResourceView*,
 		float, float, float,
-		XMFLOAT3, float, XMFLOAT3);
+		XMFLOAT3, float, XMFLOAT3,
+		ID3D11ShaderResourceView* normalMap);
 private:
 	// 셰이더 파일을 초기화하는 함수
 	bool InitializeShader(ID3D11Device*, HWND, WCHAR*, WCHAR*);
@@ -105,7 +106,8 @@ private:
 		ID3D11ShaderResourceView*,
 		ID3D11ShaderResourceView*,
 		float, float, float,
-		XMFLOAT3, float, XMFLOAT3);
+		XMFLOAT3, float, XMFLOAT3,
+		ID3D11ShaderResourceView* normalMap);
 	// 셰이더를 사용하여 렌더링하는 함수
 	void RenderShader(ID3D11DeviceContext*, int);
 

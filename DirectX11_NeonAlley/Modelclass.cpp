@@ -77,7 +77,7 @@ int ModelClass::GetIndexCount()
 */
 ID3D11ShaderResourceView* ModelClass::GetTexture(int index)
 {
-	if (index < 0) return nullptr;   // 노멀맵이 없는 재질   ← 추가
+	if (index < 0) return nullptr;   // 노멀맵이 없는 재질
 	return m_Textures[index]->GetTexture();
 }
 

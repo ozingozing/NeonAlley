@@ -6,6 +6,8 @@
 // 전역 변수 //
 /////////////
 #define MAX_LIGHTS 8
+static const float SPEC_POWER = 64.0f; // 클수록 좁고 또렷하게 (젖음), 작을수록 넓고 흐릿하게 (마름)
+static const float SPEC_STRENGTH = 3.0f; // 반짝임의 세기
 
 // 변환 행렬 버퍼
 cbuffer MatrixBuffer : register(b0)
@@ -23,6 +25,7 @@ SamplerState SampleType : register(s0);
 Texture2D reflectionTexture : register(t1);
 Texture2D puddleMask : register(t2);
 Texture2D rippleNormal : register(t3);
+Texture2D normalTexture : register(t4); // 노멀맵
 
 SamplerState ClampSampler : register(s1);
 
@@ -35,6 +38,8 @@ struct VertexInputType
     float4 position : POSITION;
     float2 tex : TEXCOORD0;
     float3 normal : NORMAL;
+    float3 tangent : TANGENT; // T: 벽을 따라 옆으로
+    float3 binormal : BINORMAL; // B: 벽을 따라 위아래로
 };
 
 struct PixelInputType
@@ -43,6 +48,8 @@ struct PixelInputType
     float2 tex : TEXCOORD0;
     float3 worldPos : TEXCOORD1;
     float3 normal : NORMAL;
+    float3 tangent : TANGENT; // T: 벽을 따라 옆으로
+    float3 binormal : BINORMAL; // B: 벽을 따라 위아래로
     float4 reflectionPosition : TEXCOORD2;
     float2 maskUV : TEXCOORD3;
 };
@@ -171,6 +178,8 @@ PixelInputType TextureVertexShader(VertexInputType input)
     
     // 월드 공간 노멀 계산 (비균등 스케일 보정을 위해 정규화)
     output.normal = normalize(mul(input.normal, (float3x3) worldMatrix));
+    output.tangent = normalize(mul(input.tangent, (float3x3) worldMatrix));
+    output.binormal = normalize(mul(input.binormal, (float3x3) worldMatrix));
     
     // 반사 카메라 기준 클립 공간 좌표 계산
     output.reflectionPosition = mul(float4(output.worldPos, 1.0f), reflectionViewMatrix);
@@ -188,9 +197,13 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     float4 textureColor = shaderTexture.Sample(SampleType, input.tex);
     textureColor.rgb = pow(textureColor.rgb, 2.2);
     
-    // 보간된 노멀 재정규화 및 환경광 초기화
-    float3 N = normalize(input.normal);
+    // 1. 노멀맵 색(0~1)을 읽어서 방향(-1~1)으로 되돌린다
+    float3 n = normalTexture.Sample(SampleType, input.tex).xyz * 2.0f - 1.0f;
+    // 2. 벽에 붙은 화살표 세 개(T, B, N)로 진짜 방향을 만든다
+    float3 N = normalize(n.x * input.tangent + n.y * input.binormal + n.z * input.normal);
     float3 lighting = ambientColor;
+    float3 specular = float3(0.0f, 0.0f, 0.0f); // 반짝임도 빛마다 더한다
+    float3 V = normalize(cameraPos - input.worldPos); // 이 픽셀에서 내 눈으로 가는 방향
     
     // 선형 점광원(네온관) 누적 계산
     for (int i = 0; i < min(lightCount, MAX_LIGHTS); i++)
@@ -221,6 +234,13 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
         float atten = window / (d * d + 1.0f);
     
         lighting += pointLights[i].color * pointLights[i].intensity * NdotL * atten;
+        
+        // 젖은 반짝임
+        float3 H = normalize(L + V); // 1. 빛 방향과 눈 방향의 한가운데
+        float spec = pow(max(dot(N, H), 0.0f), SPEC_POWER); // 2. 얼마나 같은 방향인지, 여러 번 곱하기
+        if (NdotL <= 0.0f)
+            spec = 0.0f; // 빛을 등진 면은 반짝이지 않는다
+        specular += pointLights[i].color * pointLights[i].intensity * spec * atten;
     }
     
     // 알베도 색상에 최종 조명 적용
@@ -238,6 +258,8 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     
     // 웅덩이 마스크: 흰색(1) = 웅덩이, 검정(0) = 마른 바닥. 타일링 전 UV 그대로. 아래 두 물결 모두 wet을 씀
     float wet = puddleMask.Sample(ClampSampler, input.maskUV).r;
+    textureColor.rgb *= lerp(1.0f, 0.4f, wet); // 물이 고인 아스팔트는 색이 어두워진다 (마른 곳 1배, 웅덩이 0.4배)
+    textureColor.rgb += specular * SPEC_STRENGTH * (1.0f - wet); // 물에 튕긴 빛은 벽돌 색과 상관없이 그대로 더한다
     
     // 바람 물결 (5주차): 같은 노멀맵을 크기·방향이 다른 두 장으로 읽어 평균 → 한쪽으로 흐르지 않고 제자리에서 일렁임
     // 반복돼야 하므로 Wrap 샘플러(SampleType, s0)
