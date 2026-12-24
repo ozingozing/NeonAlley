@@ -6,6 +6,8 @@
 // 전역 변수 //
 /////////////
 #define MAX_LIGHTS 8
+static const float SPEC_POWER = 64.0f; // 클수록 좁고 또렷하게 (젖음), 작을수록 넓고 흐릿하게 (마름)
+static const float SPEC_STRENGTH = 3.0f; // 반짝임의 세기
 
 // 행렬 버퍼: 월드, 뷰, 투영 행렬을 저장하여 정점의 위치를 변환하는 데 사용합니다.
 cbuffer MatrixBuffer : register(b0)
@@ -138,6 +140,8 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     // 2. 벽에 붙은 화살표 세 개(T, B, N)로 진짜 방향을 만든다
     float3 N = normalize(n.x * input.tangent + n.y * input.binormal + n.z * input.normal);
     float3 lighting = ambientColor; // 주변광에서 시작해서 빛마다 더한다
+    float3 specular = float3(0.0f, 0.0f, 0.0f); // 반짝임도 빛마다 더한다
+    float3 V = normalize(cameraPos - input.worldPos); // 이 픽셀에서 내 눈으로 가는 방향
     
     for (int i = 0; i < min(lightCount, MAX_LIGHTS); i++)
     {
@@ -165,10 +169,18 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
         float atten = window / (d * d + 1.0f); // +1: 빛 바로 옆이 무한대로 튀지 않게 (Karis 원래 식)
     
         lighting += pointLights[i].color * pointLights[i].intensity * NdotL * atten;
+        
+        // 젖은 반짝임
+        float3 H = normalize(L + V); // 1. 빛 방향과 눈 방향의 한가운데
+        float spec = pow(max(dot(N, H), 0.0f), SPEC_POWER); // 2. 얼마나 같은 방향인지, 여러 번 곱하기
+        if (NdotL <= 0.0f)
+            spec = 0.0f; // 빛을 등진 면은 반짝이지 않는다
+        specular += pointLights[i].color * pointLights[i].intensity * spec * atten;
     }
     
     // 주변광과 점광원은 더해진다 (빛은 서로 더해짐). 표면 색에 곱한다
     textureColor.rgb *= lighting + emissive; // 받은 빛 + 스스로 내는 빛
+    textureColor.rgb += specular * SPEC_STRENGTH; // 물에 튕긴 빛은 벽돌 색과 상관없이 그대로 더한다
     
     float d = length(input.worldPos - cameraPos);
     float f = exp(-d * fogDensity);
