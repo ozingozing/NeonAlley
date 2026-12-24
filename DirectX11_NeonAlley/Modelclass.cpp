@@ -159,8 +159,7 @@ bool ModelClass::ProcessTextures(ID3D11Device* device, ID3D11DeviceContext* devi
 		{
 			// 마지막으로 쓰던 모델이 놓는 순간 Shutdown까지 저절로 된다
 			texture = std::shared_ptr<TextureClass>
-				(new TextureClass, [](TextureClass* t)
-				{
+				(new TextureClass, [](TextureClass* t) {
 					t->Shutdown(); delete t;
 				}
 			);
@@ -476,9 +475,11 @@ bool ModelClass::LoadModel_fbx(char* filename)
 				v.tx = mesh->mTangents[i].x;
 				v.ty = mesh->mTangents[i].y;
 				v.tz = mesh->mTangents[i].z;
-				v.bx = mesh->mBitangents[i].x;
-				v.by = mesh->mBitangents[i].y;
-				v.bz = mesh->mBitangents[i].z;
+				// B는 텍스처에서 아래(+v)를 향해야 DX 노멀맵과 맞는다.
+				// Assimp 6은 반대로 주므로 뒤집는다
+				v.bx = -mesh->mBitangents[i].x;
+				v.by = -mesh->mBitangents[i].y;
+				v.bz = -mesh->mBitangents[i].z;
 			}
 		}
 
@@ -518,7 +519,16 @@ bool ModelClass::LoadModel_fbx(char* filename)
 		aiString matName;
 		material->Get(AI_MATKEY_NAME, matName);
 		subMesh.emissive = (std::string(matName.C_Str()) == "glass_lit") ? 3.0f : 0.0f;   // 불 켜진 유리만 빛난다
-		subMesh.normalIndex = -1;   // 노멀맵은 다음 측정 뒤에 넣는다
+
+		// 노멀맵: 색 텍스처와 이름이 짝이다 (..._diff_2k.jpg ↔ ..._nor_dx_2k.png)
+		subMesh.normalIndex = -1;
+		size_t suffix = tempData.path.rfind("_diff_2k.jpg");
+		if (suffix != std::string::npos)
+		{
+			tempData.path.replace(suffix, std::string::npos, "_nor_dx_2k.png");
+			m_tempTextureList.push_back(tempData);
+			subMesh.normalIndex = (int)m_tempTextureList.size() - 1;
+		}
 
 		m_subMeshes.push_back(subMesh);
 

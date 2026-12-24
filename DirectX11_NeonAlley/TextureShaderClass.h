@@ -87,7 +87,8 @@ public:
 		XMMATRIX, XMMATRIX, XMMATRIX,
 		ID3D11ShaderResourceView*, XMFLOAT2,
 		XMFLOAT3, float, XMFLOAT3,
-		unsigned int startIndex = 0, float emissive = 0.0);
+		unsigned int startIndex = 0, float emissive = 0.0,
+		ID3D11ShaderResourceView* normalMap = nullptr);
 
 	bool SetLights(ID3D11DeviceContext*, XMFLOAT3 ambient, const PointLight* lights, int count);
 private:
@@ -103,7 +104,8 @@ private:
 		ID3D11DeviceContext*,
 		XMMATRIX, XMMATRIX, XMMATRIX,
 		ID3D11ShaderResourceView*, XMFLOAT2,
-		XMFLOAT3, float, XMFLOAT3, float);
+		XMFLOAT3, float, XMFLOAT3, float,
+		ID3D11ShaderResourceView*);
 	// 셰이더를 사용하여 렌더링하는 함수
 	void RenderShader(ID3D11DeviceContext* deviceContext, int indexCount, unsigned int startIndex);
 

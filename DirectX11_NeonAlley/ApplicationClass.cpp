@@ -32,6 +32,7 @@ ApplicationClass::ApplicationClass()
 	m_Cube = 0;
 	m_BrickCube = 0;
 	m_FloorCube = 0;
+	m_flatNormal = 0;
 	for (int i = 0; i < kBuildingCount; i++)
 		m_Buildings[i] = 0;
 
@@ -299,6 +300,16 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the floor cube model object.", L"Error", MB_OK);
+		return false;
+	}
+
+	// 평평한 노멀: (0.5, 0.5, 1) 한 픽셀 → 방향 (0, 0, 1)
+	const unsigned char flat[4] = { 128, 128, 255, 255 };
+	m_flatNormal = new TextureClass;
+	result = m_flatNormal->InitializeFromRawRGBA(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), flat, 1, 1);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the flat normal texture object.", L"Error", MB_OK);
 		return false;
 	}
 
@@ -803,6 +814,13 @@ void ApplicationClass::Shutdown()
 
 
 	// ============== 장면 ==============
+	if (m_flatNormal)
+	{
+		m_flatNormal->Shutdown();
+		delete m_flatNormal;
+		m_flatNormal = 0;
+	}
+
 	if (m_FloorCube)
 	{
 		m_FloorCube->Shutdown();
@@ -1074,12 +1092,16 @@ bool ApplicationClass::RenderReflectionToTexture()
 		for (int s = 0; s < m_sceneObjects[i].model->GetSubMeshCount(); s++)   
 		{
 			const auto& sub = m_sceneObjects[i].model->GetSubMesh(s);
+			// 여기서 normalMap을 만든다. 노멀맵이 없는 재질이거나 N키로 껐으면 평평한 노멀
+			ID3D11ShaderResourceView* normalMap = m_sceneObjects[i].model->GetTexture(sub.normalIndex);
+			if (!normalMap || !m_normalMapEnabled) normalMap = m_flatNormal->GetTexture();
+
 			result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
 				sub.indexCount,
 				worldMatrix, reflectionViewMatrix, projectionMatrix,
 				m_sceneObjects[i].model->GetTexture(sub.textureIndex), m_sceneObjects[i].uvTiling,
 				XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), GetDrawFogDensity(), m_fogColor,
-				sub.startIndex, sub.emissive);
+				sub.startIndex, sub.emissive, normalMap);
 			if (!result)
 			{
 				return false;
@@ -1163,6 +1185,13 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 		m_gammaEnabled = !m_gammaEnabled;
 	}
 	m_prevGammaKey = gammaKey;
+
+	bool normalKey = Input->IsKeyDown(DIK_N);
+	if (normalKey && !m_prevNormalKey)
+	{
+		m_normalMapEnabled = !m_normalMapEnabled;
+	}
+	m_prevNormalKey = normalKey;
 
 	bool bloomKey = Input->IsKeyDown(DIK_B);
 	if (bloomKey && !m_prevBloomKey)
@@ -1324,12 +1353,17 @@ bool ApplicationClass::Render()
 			for (int s = 0; s < m_sceneObjects[i].model->GetSubMeshCount(); s++)   // 재질마다 나눠 그린다
 			{
 				const auto& sub = m_sceneObjects[i].model->GetSubMesh(s);
+				// 여기서 normalMap을 만든다. 노멀맵이 없는 재질이거나 N키로 껐으면 평평한 노멀
+				ID3D11ShaderResourceView* normalMap = m_sceneObjects[i].model->GetTexture(sub.normalIndex);
+				if (!normalMap || !m_normalMapEnabled) normalMap = m_flatNormal->GetTexture();
+
 				result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
 					sub.indexCount,
 					worldMatrix, viewMatrix, projectionMatrix,
 					m_sceneObjects[i].model->GetTexture(sub.textureIndex), m_sceneObjects[i].uvTiling,
 					m_camPos, GetDrawFogDensity(), m_fogColor,
-					sub.startIndex, sub.emissive);
+					sub.startIndex, sub.emissive,
+					normalMap);
 				if (!result)
 				{
 					return false;

@@ -76,7 +76,8 @@ bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCou
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT2 uvTiling, XMFLOAT3 cameraPos,
 	float fogDensity, XMFLOAT3 fogColor,
-	unsigned int startIndex, float emissive)
+	unsigned int startIndex, float emissive,
+	ID3D11ShaderResourceView* normalMap)
 {
 	bool result;
 
@@ -87,7 +88,8 @@ bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCou
 		viewMatrix,
 		projectionMatrix,
 		texture, uvTiling,
-		cameraPos, fogDensity, fogColor, emissive);
+		cameraPos, fogDensity, fogColor, emissive,
+		normalMap);
 	if (!result)
 	{
 		return false;
@@ -145,7 +147,7 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	ID3D10Blob* errorMessage;
 	ID3D10Blob* vertexShaderBuffer;
 	ID3D10Blob* pixelShaderBuffer;
-	D3D11_INPUT_ELEMENT_DESC polygonLayout[3];
+	D3D11_INPUT_ELEMENT_DESC polygonLayout[5];
 	unsigned int numElements;
 	D3D11_BUFFER_DESC matrixBufferDesc;
 	D3D11_BUFFER_DESC uvBufferDesc;
@@ -239,6 +241,13 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	polygonLayout[2].AlignedByteOffset = D3D11_APPEND_ALIGNED_ELEMENT;	// UV 바로 뒤 (위치 12 + UV 8 = 20바이트 지점)
 	polygonLayout[2].InputSlotClass = D3D11_INPUT_PER_VERTEX_DATA;		// 정점마다 다른 값 (인스턴스마다가 아님)
 	polygonLayout[2].InstanceDataStepRate = 0;							// 정점 데이터라서 0
+
+	// 탄젠트(T), 바이노멀(B): 노멀과 모양이 같고 이름만 다르다
+	polygonLayout[3] = polygonLayout[2];
+	polygonLayout[3].SemanticName = "TANGENT";
+
+	polygonLayout[4] = polygonLayout[2];
+	polygonLayout[4].SemanticName = "BINORMAL";
 
 	// 레이아웃의 요소 개수를 얻습니다.
 	numElements = sizeof(polygonLayout) / sizeof(polygonLayout[0]);
@@ -449,7 +458,8 @@ bool TextureShaderClass::SetShaderParameters(
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT2 uvTiling, XMFLOAT3 cameraPos,
-	float fogDensity, XMFLOAT3 fogColor, float emissive)
+	float fogDensity, XMFLOAT3 fogColor, float emissive,
+	ID3D11ShaderResourceView* normalMap)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -536,6 +546,7 @@ bool TextureShaderClass::SetShaderParameters(
 	// SetShaderParameters 함수는 이제 픽셀 셰이더에 텍스처를 설정하는 기능을 포함하도록 이전 튜토리얼에서 수정되었습니다.
 		// 픽셀 셰이더에 셰이더 텍스처 리소스를 설정합니다.
 	deviceContext->PSSetShaderResources(0, 1, &texture);
+	deviceContext->PSSetShaderResources(1, 1, &normalMap);   // t1: 노멀맵
 
 	return true;
 }

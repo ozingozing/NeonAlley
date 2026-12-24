@@ -17,11 +17,11 @@ cbuffer MatrixBuffer : register(b0)
 
 // 텍스처 리소스: 모델에 렌더링할 실제 이미지 데이터입니다.
 Texture2D shaderTexture : register(t0);
+Texture2D normalTexture : register(t1); // 노멀맵
 
 // 샘플러 상태: 텍스처가 폴리곤 면에 그려질 때 픽셀을 어떻게 추출(샘플링)할지 결정합니다.
 // 예를 들어 물체가 매우 멀리 있어 작게 보일 때 텍스처가 깨지지 않도록 픽셀을 조합하는 방식을 정의합니다.
 SamplerState SampleType : register(s0);
-
 
 //////////////
 // 타입 정의 //
@@ -35,6 +35,8 @@ struct VertexInputType
     // U, V 두 개의 부동 소수점을 가지므로 float2 타입을 사용하며 시맨틱은 TEXCOORD0입니다.
     float2 tex : TEXCOORD0;
     float3 normal : NORMAL;
+    float3 tangent : TANGENT; // T: 벽을 따라 옆으로
+    float3 binormal : BINORMAL; // B: 벽을 따라 위아래로
 };
 
 // 픽셀 셰이더 입력 구조체 (정점 셰이더 출력)
@@ -44,6 +46,8 @@ struct PixelInputType
     float2 tex : TEXCOORD0;
     float3 worldPos : TEXCOORD1;
     float3 normal : NORMAL;
+    float3 tangent : TANGENT; // T: 벽을 따라 옆으로
+    float3 binormal : BINORMAL; // B: 벽을 따라 위아래로
 };
 
 // UV 버퍼: 오브젝트마다 텍스처를 몇 번 반복할지 (u 방향, v 방향)
@@ -104,6 +108,8 @@ PixelInputType TextureVertexShader(VertexInputType input)
     // 노멀은 "방향"이라 이동(4번째 줄)은 빼고 3x3(회전 + 크기)만 곱한다
     // 건물 scale이 (3, 6, 3)처럼 축마다 달라서 길이가 1이 아니게 되므로 다시 1로 맞춘다
     output.normal = normalize(mul(input.normal, (float3x3) worldMatrix));
+    output.tangent = normalize(mul(input.tangent, (float3x3) worldMatrix));
+    output.binormal = normalize(mul(input.binormal, (float3x3) worldMatrix));
     
     return output;
 }
@@ -126,7 +132,11 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     
     // == 점광원 계산 ==
     // 보간되며 짧아졌을 수 있는 노멀을 다시 길이 1로 (빛과 상관없으니 반복문 밖에서 한 번만)
-    float3 N = normalize(input.normal);
+    // 1. 노멀맵 색(0~1)을 읽어서 방향(-1~1)으로 되돌린다
+    float3 n = normalTexture.Sample(SampleType, input.tex).xyz * 2.0f - 1.0f;
+
+    // 2. 벽에 붙은 화살표 세 개(T, B, N)로 진짜 방향을 만든다
+    float3 N = normalize(n.x * input.tangent + n.y * input.binormal + n.z * input.normal);
     float3 lighting = ambientColor; // 주변광에서 시작해서 빛마다 더한다
     
     for (int i = 0; i < min(lightCount, MAX_LIGHTS); i++)
