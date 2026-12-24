@@ -16,6 +16,8 @@ using namespace std;
 // MY CLASS INCLUDES //
 ///////////////////////
 #include "TextureClass.h"
+#include <map>
+#include <memory>
 
 ////////////////////////////////////////////////////////////////////////////////
 // Class name: ModelClass
@@ -73,6 +75,7 @@ class ModelClass
 		unsigned int indexCount;   // 몇 개를 그릴지
 		int          textureIndex; // m_Textures의 몇 번 텍스처를 쓸지
 		float        emissive;     // 스스로 내는 빛의 세기 (보통 0)
+		int          normalIndex;  // 노멀맵 번호 (-1이면 없음)
 	};
 
 public:
@@ -136,9 +139,8 @@ private:
 	int m_vertexCount, m_indexCount;
 
 	// m_Texture 변수는 이 모델의 텍스처 리소스를 로드, 해제 및 접근하는 데 사용됩니다.
-	TextureClass* m_Texture;
-	TextureClass* m_Textures;
-	int m_textureCount;	// 텍스처 개수를 추적하기 위한 변수 추가 권장
+	std::vector<std::shared_ptr<TextureClass>> m_Textures;                    // 이 모델이 쓰는 텍스처들
+	static std::map<std::string, std::weak_ptr<TextureClass>> s_textureCache; // 모든 모델이 같이 보는 텍스처 목록 (경로 → 텍스처)
 	// 마지막 변경 사항은 m_model이라는 새로운 private 변수입니다.
 	// 이 변수는 ModelType 구조체 배열로 선언됩니다.
 	// 이 변수는 모델 데이터를 텍스트 파일에서 읽어온 후,

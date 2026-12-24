@@ -4,6 +4,9 @@
 #include "modelclass.h"
 
 #define CIRCLE_SEGMENTS 30
+
+std::map<std::string, std::weak_ptr<TextureClass>> ModelClass::s_textureCache;
+
 // 클래스 생성자는 정점 및 인덱스 버퍼 포인터를 null로 초기화합니다.
 ModelClass::ModelClass()
 {
@@ -12,7 +15,6 @@ ModelClass::ModelClass()
 	m_vertexBuffer = 0;
 	m_indexBuffer = 0;
 
-	m_Textures = 0;
 	m_model = 0;
 	m_modelIndices = 0;
 	m_indexCount = 0;
@@ -75,12 +77,13 @@ int ModelClass::GetIndexCount()
 */
 ID3D11ShaderResourceView* ModelClass::GetTexture(int index)
 {
-	return m_Textures[index].GetTexture();
+	if (index < 0) return nullptr;   // 노멀맵이 없는 재질   ← 추가
+	return m_Textures[index]->GetTexture();
 }
 
 ID3D11ShaderResourceView* ModelClass::GetTexture()
 {
-	return m_Textures[0].GetTexture();
+	return m_Textures[0]->GetTexture();
 }
 
 int ModelClass::GetSubMeshCount()
@@ -141,41 +144,31 @@ bool ModelClass::InitializeModel(ID3D11Device* device, ID3D11DeviceContext* devi
 
 bool ModelClass::ProcessTextures(ID3D11Device* device, ID3D11DeviceContext* deviceContext, const std::vector<char*>& filenames)
 {
-	bool result;
+	// 모델 파일에 적힌 텍스처가 있으면 그것을, 없으면 인자로 받은 파일을 쓴다
+	std::vector<std::string> paths;
+	for (const TempTextureData& data : m_tempTextureList)
+		paths.push_back(data.path);
+	if (paths.empty())
+		paths.assign(filenames.begin(), filenames.end());
 
-	textureCount = static_cast<int>(m_tempTextureList.size());
-	if (textureCount > 0)
+	for (const std::string& path : paths)
 	{
-		m_Textures = new TextureClass[textureCount];
-
-		for (int i = 0; i < textureCount; i++)
+		// 다른 모델이 이미 읽은 텍스처면 같이 쓴다
+		std::shared_ptr<TextureClass> texture = s_textureCache[path].lock();
+		if (!texture)
 		{
-			auto& data = m_tempTextureList[i];
-			if (data.isEmbedded) {
-				if (data.isCompressed) {
-					m_Textures[i].InitializeFromMemory(device, deviceContext, data.data.data(), static_cast<int>(data.data.size()));
+			// 마지막으로 쓰던 모델이 놓는 순간 Shutdown까지 저절로 된다
+			texture = std::shared_ptr<TextureClass>
+				(new TextureClass, [](TextureClass* t)
+				{
+					t->Shutdown(); delete t;
 				}
-				else {
-					m_Textures[i].InitializeFromRawRGBA(device, deviceContext, data.data.data(), data.width, data.height);
-				}
-			}
-			else {
-				// 경로를 이용한 외부 파일 로드
-				result = m_Textures[i].Initialize(device, deviceContext, const_cast<char*>(data.path.c_str()));
-				if (!result) return false;
-			}
+			);
+			if (!texture->Initialize(device, deviceContext, const_cast<char*>(path.c_str())))
+				return false;
+			s_textureCache[path] = texture;
 		}
-	}
-	else if (!filenames.empty())
-	{
-		m_textureCount = static_cast<int>(filenames.size());
-		m_Textures = new TextureClass[m_textureCount];
-
-		for (int i = 0; i < m_textureCount; i++)
-		{
-			result = m_Textures[i].Initialize(device, deviceContext, filenames[i]);
-			if (!result) return false;
-		}
+		m_Textures.push_back(texture);
 	}
 
 	return true;
@@ -203,6 +196,8 @@ bool ModelClass::InitializeBuffers_fbx(ID3D11Device* device)
 		vertices[i].position = XMFLOAT3(m_model[i].x, m_model[i].y, m_model[i].z);
 		vertices[i].texture = XMFLOAT2(m_model[i].tu, m_model[i].tv);
 		vertices[i].normal = XMFLOAT3(m_model[i].nx, m_model[i].ny, m_model[i].nz);
+		vertices[i].tangent = XMFLOAT3(m_model[i].tx, m_model[i].ty, m_model[i].tz);
+		vertices[i].binormal = XMFLOAT3(m_model[i].bx, m_model[i].by, m_model[i].bz);
 	}
 	for (int i = 0; i < m_indexCount; i++)
 	{
@@ -399,16 +394,7 @@ void ModelClass::RenderBuffers(ID3D11DeviceContext* deviceContext)
 //The ReleaseTexture function will release the texture object that was created and loaded during the LoadTexture function.
 void ModelClass::ReleaseTexture()
 {
-	if (m_Textures)
-	{
-		int count = (textureCount > 0) ? textureCount : m_textureCount;
-		for (int i = 0; i < count; i++)
-		{
-			m_Textures[i].Shutdown();
-		}
-		delete[] m_Textures;   // new[]로 만들었으니 delete[]
-		m_Textures = 0;
-	}
+	m_Textures.clear();   // 마지막으로 쓰던 모델이면 여기서 텍스처가 지워진다
 	return;
 }
 
@@ -532,6 +518,7 @@ bool ModelClass::LoadModel_fbx(char* filename)
 		aiString matName;
 		material->Get(AI_MATKEY_NAME, matName);
 		subMesh.emissive = (std::string(matName.C_Str()) == "glass_lit") ? 3.0f : 0.0f;   // 불 켜진 유리만 빛난다
+		subMesh.normalIndex = -1;   // 노멀맵은 다음 측정 뒤에 넣는다
 
 		m_subMeshes.push_back(subMesh);
 
@@ -598,7 +585,7 @@ bool ModelClass::LoadModel_txt(char* filename)
 
 	// 텍스트 모델은 재질이 하나라 목차도 한 줄
 	m_subMeshes.clear();
-	m_subMeshes.push_back({ 0, (unsigned int)m_indexCount, 0, 0.0f });
+	m_subMeshes.push_back({ 0, (unsigned int)m_indexCount, 0, 0.0f, -1 });
 
 	return true;
 }

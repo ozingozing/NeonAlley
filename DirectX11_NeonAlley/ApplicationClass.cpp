@@ -303,6 +303,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	}
 
 	// 건물 앞면 A~G: 재질이 여러 개인 모델
+	auto loadStart = std::chrono::high_resolution_clock::now();
 	for (int i = 0; i < kBuildingCount; i++)
 	{
 		sprintf_s(modelFilename, "../Resource/NeonAlleyProject/buildings/building_%c.obj", 'A' + i);
@@ -314,6 +315,11 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 			return false;
 		}
 	}
+	double loadSec = std::chrono::duration<double>(std::chrono::high_resolution_clock::now() - loadStart).count();
+	char loadText[64];
+	sprintf_s(loadText, "[Load] buildings: %.2f s\n", loadSec);
+	OutputDebugStringA(loadText);
+
 	// ===== 골목 배치 (청사진: neonalley_layout.png) =====
 	// 골목은 z = -12 ~ 12 (길이 24m), 폭 6m. 건물 안쪽 면이 x = ±3
 	// 범위를 SceneObject로 바꾸는 공식:  위치 = (최소 + 최대) / 2,  크기 = (최대 - 최소) / 2
@@ -1258,8 +1264,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	}
 
 	// 5. 카메라에 적용
-	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
+	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
+	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
 	m_Camera->Render();
 }
 

@@ -15,6 +15,7 @@
 ///////////////////////
 // MY CLASS INCLUDES //
 ///////////////////////
+#include <chrono>
 #include "D3DClass.h"
 #include "InputClass.h"
 #include "CameraClass.h"
