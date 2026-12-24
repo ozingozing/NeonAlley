@@ -75,7 +75,7 @@ cbuffer FogBufferType : register(b3)
     float3 cameraPos;
     float fogDensity;
     float3 fogColor;
-    float padding;
+    float emissive; // 스스로 내는 빛의 세기 (0이면 보통 표면)
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -158,7 +158,7 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     }
     
     // 주변광과 점광원은 더해진다 (빛은 서로 더해짐). 표면 색에 곱한다
-    textureColor.rgb *= lighting;
+    textureColor.rgb *= lighting + emissive; // 받은 빛 + 스스로 내는 빛
     
     float d = length(input.worldPos - cameraPos);
     float f = exp(-d * fogDensity);

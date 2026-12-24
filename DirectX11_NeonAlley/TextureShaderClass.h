@@ -67,7 +67,7 @@ private:
 		XMFLOAT3 cameraPos;
 		float fogDensity;
 		XMFLOAT3 fogColor;
-		float padding;
+		float emissive;
 	};
 	static_assert(sizeof(FogBufferType) % 16 == 0, "상수 버퍼는 16바이트 배수여야 한다");
 
@@ -87,7 +87,7 @@ public:
 		XMMATRIX, XMMATRIX, XMMATRIX,
 		ID3D11ShaderResourceView*, XMFLOAT2,
 		XMFLOAT3, float, XMFLOAT3,
-		unsigned int startIndex = 0);
+		unsigned int startIndex = 0, float emissive = 0.0);
 
 	bool SetLights(ID3D11DeviceContext*, XMFLOAT3 ambient, const PointLight* lights, int count);
 private:
@@ -103,7 +103,7 @@ private:
 		ID3D11DeviceContext*,
 		XMMATRIX, XMMATRIX, XMMATRIX,
 		ID3D11ShaderResourceView*, XMFLOAT2,
-		XMFLOAT3, float, XMFLOAT3);
+		XMFLOAT3, float, XMFLOAT3, float);
 	// 셰이더를 사용하여 렌더링하는 함수
 	void RenderShader(ID3D11DeviceContext* deviceContext, int indexCount, unsigned int startIndex);
 

@@ -1073,7 +1073,7 @@ bool ApplicationClass::RenderReflectionToTexture()
 				worldMatrix, reflectionViewMatrix, projectionMatrix,
 				m_sceneObjects[i].model->GetTexture(sub.textureIndex), m_sceneObjects[i].uvTiling,
 				XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), GetDrawFogDensity(), m_fogColor,
-				sub.startIndex);
+				sub.startIndex, sub.emissive);
 			if (!result)
 			{
 				return false;
@@ -1323,7 +1323,7 @@ bool ApplicationClass::Render()
 					worldMatrix, viewMatrix, projectionMatrix,
 					m_sceneObjects[i].model->GetTexture(sub.textureIndex), m_sceneObjects[i].uvTiling,
 					m_camPos, GetDrawFogDensity(), m_fogColor,
-					sub.startIndex);
+					sub.startIndex, sub.emissive);
 				if (!result)
 				{
 					return false;

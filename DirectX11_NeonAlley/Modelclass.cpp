@@ -528,6 +528,11 @@ bool ModelClass::LoadModel_fbx(char* filename)
 		subMesh.startIndex = indexStart;
 		subMesh.indexCount = count;
 		subMesh.textureIndex = (int)m_tempTextureList.size() - 1;
+
+		aiString matName;
+		material->Get(AI_MATKEY_NAME, matName);
+		subMesh.emissive = (std::string(matName.C_Str()) == "glass_lit") ? 3.0f : 0.0f;   // 불 켜진 유리만 빛난다
+
 		m_subMeshes.push_back(subMesh);
 
 		vertexStart += mesh->mNumVertices;
@@ -593,7 +598,7 @@ bool ModelClass::LoadModel_txt(char* filename)
 
 	// 텍스트 모델은 재질이 하나라 목차도 한 줄
 	m_subMeshes.clear();
-	m_subMeshes.push_back({ 0, (unsigned int)m_indexCount, 0 });
+	m_subMeshes.push_back({ 0, (unsigned int)m_indexCount, 0, 0.0f });
 
 	return true;
 }

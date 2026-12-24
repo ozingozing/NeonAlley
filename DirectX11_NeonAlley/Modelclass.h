@@ -72,6 +72,7 @@ class ModelClass
 		unsigned int startIndex;   // 몇 번째 인덱스부터
 		unsigned int indexCount;   // 몇 개를 그릴지
 		int          textureIndex; // m_Textures의 몇 번 텍스처를 쓸지
+		float        emissive;     // 스스로 내는 빛의 세기 (보통 0)
 	};
 
 public:

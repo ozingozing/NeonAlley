@@ -74,8 +74,9 @@ void TextureShaderClass::Shutdown()
 bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount, XMMATRIX worldMatrix, XMMATRIX viewMatrix,
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
-	XMFLOAT2 uvTiling, XMFLOAT3 cameraPos, float fogDensity, XMFLOAT3 fogColor,
-	unsigned int startIndex)
+	XMFLOAT2 uvTiling, XMFLOAT3 cameraPos,
+	float fogDensity, XMFLOAT3 fogColor,
+	unsigned int startIndex, float emissive)
 {
 	bool result;
 
@@ -86,7 +87,7 @@ bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCou
 		viewMatrix,
 		projectionMatrix,
 		texture, uvTiling,
-		cameraPos, fogDensity, fogColor);
+		cameraPos, fogDensity, fogColor, emissive);
 	if (!result)
 	{
 		return false;
@@ -448,7 +449,7 @@ bool TextureShaderClass::SetShaderParameters(
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
 	XMFLOAT2 uvTiling, XMFLOAT3 cameraPos,
-	float fogDensity, XMFLOAT3 fogColor)
+	float fogDensity, XMFLOAT3 fogColor, float emissive)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -512,7 +513,7 @@ bool TextureShaderClass::SetShaderParameters(
 	fogDataPtr->cameraPos = cameraPos;
 	fogDataPtr->fogColor = fogColor;
 	fogDataPtr->fogDensity = fogDensity;
-	fogDataPtr->padding = float(0);
+	fogDataPtr->emissive = emissive;
 
 	// 안개 상수 버퍼를 잠금 해제합니다.
 	deviceContext->Unmap(m_fogBuffer, 0);
