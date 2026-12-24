@@ -1,5 +1,5 @@
 // 공용 조명 (PS b2). TextureShaderClass::SetLights가 프레임마다 한 번 꽂는다. 여기서는 읽기만 한다
-#define MAX_LIGHTS 8
+#define MAX_LIGHTS 16
 
 struct PointLight
 {

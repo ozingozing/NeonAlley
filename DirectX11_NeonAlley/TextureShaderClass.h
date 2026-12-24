@@ -21,7 +21,7 @@ using namespace std;
 // Class name: TextureShaderClass
 ////////////////////////////////////////////////////////////////////////////////
 
-static const int MAX_LIGHTS = 8;
+static const int MAX_LIGHTS = 16;
 
 class TextureShaderClass
 {

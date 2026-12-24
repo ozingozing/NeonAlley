@@ -61,16 +61,55 @@ namespace
 	const XMFLOAT3 kNeonCyan(0.2f, 0.8f, 1.0f);
 	const XMFLOAT3 kNeonOrange(1.0f, 0.45f, 0.1f);
 
-	// ===== 점광원 =====
-	// 네온마다 골목 쪽으로 40cm 띄운 점광원 (오른쪽 벽은 x가 +)
+	// ===== 간판 =====
+	// 색은 그림에 들어 있다. 회전: 0 = 골목 입구를 봄, -90 = 왼쪽 벽, 90 = 오른쪽 벽
+	struct SignDef { const char* file; XMFLOAT3 position; float halfW, halfH, rotationY, intensity; bool body; };
+	const SignDef kSigns[] =
+	{
+		//  그림                위치(x, y, z)                    절반 폭, 높이   회전    밝기  뒤판
+		{ "sign_izakaya.png",  XMFLOAT3(-2.55f, 4.1f,  -5.9f),  0.40f, 1.20f,   0.0f, 3.5f, true  },	// A·B 사이
+		{ "sign_tavern.png",   XMFLOAT3(-2.92f, 2.95f, -3.0f),  1.45f, 0.265f, -90.0f, 3.0f, true  },	// B 셔터 위
+		{ "sign_sake.png",     XMFLOAT3(-2.45f, 3.0f,  -0.2f),  0.50f, 0.50f,   0.0f, 3.5f, false },	// B·C 사이
+		{ "sign_hotel.png",    XMFLOAT3(-2.5f,  5.5f,   1.5f),  0.45f, 1.58f,   0.0f, 4.0f, true  },	// C 문 위
+		{ "sign_cafe.png",     XMFLOAT3(-2.92f, 2.2f,   3.9f),  1.00f, 0.45f, -90.0f, 4.0f, true  },	// C 실외기 위
+		{ "sign_floors.png",   XMFLOAT3(-2.45f, 4.6f,   6.6f),  0.50f, 1.40f,   0.0f, 3.0f, true  },	// D
+		{ "sign_24h.png",      XMFLOAT3(-2.38f, 3.3f,   9.0f),  0.60f, 0.375f,  0.0f, 4.0f, true  },	// D 문 옆
+		{ "sign_china.png",    XMFLOAT3(2.92f,  3.38f, -9.5f),  1.50f, 0.42f,  90.0f, 3.5f, true  },	// E 첫째 셔터 위
+		{ "sign_game.png",     XMFLOAT3(2.92f,  3.38f, -5.5f),  1.50f, 0.42f,  90.0f, 4.0f, true  },	// E 둘째 셔터 위
+		{ "sign_karaoke.png",  XMFLOAT3(2.53f,  4.9f,  -3.1f),  0.42f, 1.48f,   0.0f, 3.5f, true  },	// E·F 사이
+		{ "sign_midnight.png", XMFLOAT3(2.92f,  2.98f, -1.0f),  1.45f, 0.26f,  90.0f, 4.0f, true  },	// F 셔터 위
+		{ "sign_ramen.png",    XMFLOAT3(2.53f,  5.4f,   2.9f),  0.42f, 1.68f,   0.0f, 4.5f, true  },	// F·G 사이
+		{ "sign_drug.png",     XMFLOAT3(2.45f,  3.1f,   5.9f),  0.50f, 0.50f,   0.0f, 4.0f, false },	// G 셔터 옆
+		{ "sign_arrow.png",    XMFLOAT3(2.4f,   2.9f,   9.2f),  0.60f, 0.60f,   0.0f, 4.0f, false },	// G 문을 가리킴
+		{ "sign_gate.png",     XMFLOAT3(0.0f,   7.2f,  10.0f),  2.60f, 0.67f,   0.0f, 6.0f, true  },	// 골목 끝을 가로지름
+	};
+
+	// ===== 간판이 내는 빛 =====
+	// 간판 앞 40cm쯤에 둔다. 마지막 XMFLOAT3 = 막대의 절반 길이 (세로 간판은 y, 벽 간판은 z)
+	const XMFLOAT3 kWarm(1.0f, 0.5f, 0.2f);
+	const XMFLOAT3 kRed(1.0f, 0.2f, 0.08f);
+	const XMFLOAT3 kViolet(0.6f, 0.2f, 1.0f);
+	const XMFLOAT3 kGreen(0.15f, 1.0f, 0.45f);
+	const float kSignLight = 3.0f;   // 간판 빛 전체 밝기. 너무 밝으면 이것만 줄인다
+
 	//   위치                               반경   색             세기
 	const TextureShaderClass::PointLight kLights[] =
 	{
-		{ XMFLOAT3(-2.5f, 3.0f, -3.25f),	8.0f, kNeonPink,	8.0f, XMFLOAT3(0.0f, 0.0f, 1.75f), 0.0f },   // B
-		{ XMFLOAT3(-2.5f, 4.0f, 9.0f),		8.0f, kNeonCyan,	8.0f, XMFLOAT3(0.0f, 0.0f, 2.0f), 0.0f },   // D
-		{ XMFLOAT3(2.5f, 3.5f, -8.0f),		8.0f, kNeonCyan,	8.0f, XMFLOAT3(0.0f, 0.0f, 3.0f), 0.0f },   // E
-		{ XMFLOAT3(2.5f, 5.0f, 7.5f),		8.0f, kNeonPink,	8.0f, XMFLOAT3(0.0f, 0.0f, 3.5f), 0.0f },   // G
-		{ XMFLOAT3(2.2f, 3.2f, -1.5f),		8.0f, kNeonOrange,	8.0f, XMFLOAT3(0.0f, 0.0f, 0.0f), 0.0f },   // F 간판
+		{ XMFLOAT3(-2.3f, 4.1f, -5.83f),	8.0f, kNeonPink,	kSignLight, XMFLOAT3(0.0f, 1.0f, 0.0f), 0.0f },   // 居酒屋
+		{ XMFLOAT3(-2.5f, 2.9f, -3.0f),		8.0f, kWarm,		kSignLight, XMFLOAT3(0.0f, 0.0f, 1.2f), 0.0f },   // 大衆酒場
+		{ XMFLOAT3(-2.2f, 3.0f, -0.6f),		8.0f, kRed,			kSignLight, XMFLOAT3(0.0f, 0.0f, 0.0f), 0.0f },   // 酒
+		{ XMFLOAT3(-2.3f, 5.5f, 1.57f),		8.0f, kNeonCyan,	kSignLight, XMFLOAT3(0.0f, 1.3f, 0.0f), 0.0f },   // ホテル
+		{ XMFLOAT3(-2.5f, 2.2f, 3.9f),		8.0f, kWarm,		kSignLight, XMFLOAT3(0.0f, 0.0f, 0.8f), 0.0f },   // 喫茶 雨
+		{ XMFLOAT3(-2.2f, 4.6f, 6.67f),		8.0f, kViolet,		kSignLight, XMFLOAT3(0.0f, 1.1f, 0.0f), 0.0f },   // 층별 안내
+		{ XMFLOAT3(-2.1f, 3.3f, 9.07f),		8.0f, kNeonPink,	kSignLight, XMFLOAT3(0.0f, 0.0f, 0.0f), 0.0f },   // 24H
+		{ XMFLOAT3(2.5f, 3.3f, -9.5f),		8.0f, kRed,			kSignLight, XMFLOAT3(0.0f, 0.0f, 1.3f), 0.0f },   // 中華料理
+		{ XMFLOAT3(2.5f, 3.3f, -5.5f),		8.0f, kNeonCyan,	kSignLight, XMFLOAT3(0.0f, 0.0f, 1.3f), 0.0f },   // ゲームセンター
+		{ XMFLOAT3(2.3f, 4.9f, -3.03f),		8.0f, kViolet,		kSignLight, XMFLOAT3(0.0f, 1.3f, 0.0f), 0.0f },   // カラオケ
+		{ XMFLOAT3(2.5f, 2.9f, -1.0f),		8.0f, kNeonPink,	kSignLight, XMFLOAT3(0.0f, 0.0f, 1.2f), 0.0f },   // BAR MIDNIGHT
+		{ XMFLOAT3(2.3f, 5.4f, 2.97f),		8.0f, kNeonOrange,	kSignLight, XMFLOAT3(0.0f, 1.4f, 0.0f), 0.0f },   // ラーメン
+		{ XMFLOAT3(2.2f, 3.1f, 5.5f),		8.0f, kGreen,		kSignLight, XMFLOAT3(0.0f, 0.0f, 0.0f), 0.0f },   // 薬
+		{ XMFLOAT3(2.1f, 2.9f, 8.8f),		8.0f, kNeonPink,	kSignLight, XMFLOAT3(0.0f, 0.0f, 0.0f), 0.0f },   // 화살표
+		{ XMFLOAT3(0.0f, 6.6f, 10.07f),		8.0f, kViolet,		kSignLight, XMFLOAT3(2.2f, 0.0f, 0.0f), 0.0f },   // 電脳横丁
 	};
 	const int kLightCount = sizeof(kLights) / sizeof(kLights[0]);   // 줄을 추가하면 개수가 자동으로 맞는다
 }
@@ -171,8 +210,8 @@ private:
 	/////// 네온 ///////
 	NeonShaderClass* m_NeonShader;
 	std::vector<NeonObject>  m_neonObjects;    // 네온 목록 (NeonShader로 따로 그림)
-	TextureClass* m_neonTubeTexture;	// 네온 튜브 텍스처
-	TextureClass* m_neonSignTexture;	// 네온 간판 텍스처
+	std::vector<TextureClass*> m_signTextures;	// 간판 그림들 (순서 = kSigns)
+	ModelClass* m_SignBody;		// 간판 뒤판 (어두운 상자)
 
 	/////// 반사 · 젖은 바닥 (FloorShader, 웅덩이, 바람 물결) ///////
 	FloorShaderClass* m_FloorShader;

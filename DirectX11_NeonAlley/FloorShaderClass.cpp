@@ -299,19 +299,19 @@ bool FloorShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* 
 	// AddressU와 AddressV는 Wrap으로 설정되어 좌표가 0.0f와 1.0f 사이에 머무르도록 보장합니다. 이 범위를 벗어나는 값은 감싸져서 0.0f와 1.0f 사이에 위치하게 됩니다.
 	// 샘플러 상태 설명의 다른 모든 설정은 기본값입니다.
 		// 텍스처 샘플러 상태 설명을 생성합니다.
-	samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
-	samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
-	samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
-	samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
-	samplerDesc.MipLODBias = 0.0f;
-	samplerDesc.MaxAnisotropy = 1;
-	samplerDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
-	samplerDesc.BorderColor[0] = 0;
+	samplerDesc.Filter = D3D11_FILTER_ANISOTROPIC;            // 비등방성: 비스듬한 면에서 납작해진 방향으로 여러 번 읽어 또렷하게
+	samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;        // U(가로) Wrap: 0~1을 넘으면 처음부터 다시 반복 (벽돌, 아스팔트를 이어 깔 때)
+	samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;        // V(세로) 위와 같음
+	samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;        // W(깊이) 3D 텍스처용이라 여기서는 안 쓰임
+	samplerDesc.MipLODBias = 0.0f;                            // 밉맵 단계 조절. 0 = 그대로, +면 더 흐린 단계, -면 더 선명한 단계
+	samplerDesc.MaxAnisotropy = 8;                            // 한 픽셀에 최대 몇 번 나눠 읽을지 (1~16). 클수록 또렷하지만 GPU 비용이 든다
+	samplerDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;     // 그림자 맵처럼 값을 비교하는 필터에서만 쓰임
+	samplerDesc.BorderColor[0] = 0;                           // 0~1 밖을 채울 색 RGBA. 주소 모드가 BORDER일 때만 쓰임
 	samplerDesc.BorderColor[1] = 0;
 	samplerDesc.BorderColor[2] = 0;
 	samplerDesc.BorderColor[3] = 0;
-	samplerDesc.MinLOD = 0;
-	samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
+	samplerDesc.MinLOD = 0;                                   // 쓸 수 있는 가장 선명한 밉맵 단계 (0 = 원본 크기)
+	samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;                   // 쓸 수 있는 가장 흐린 밉맵 단계 (제한 없음)
 
 	// 텍스처 샘플러 상태를 생성합니다.
 	result = device->CreateSamplerState(&samplerDesc, &m_sampleState);

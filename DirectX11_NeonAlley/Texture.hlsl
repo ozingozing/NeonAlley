@@ -5,7 +5,7 @@
 /////////////
 // 전역 변수 //
 /////////////
-#define MAX_LIGHTS 8
+#define MAX_LIGHTS 16
 static const float SPEC_POWER = 64.0f; // 클수록 좁고 또렷하게 (젖음), 작을수록 넓고 흐릿하게 (마름)
 static const float SPEC_STRENGTH = 3.0f; // 반짝임의 세기
 

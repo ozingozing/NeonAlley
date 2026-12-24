@@ -236,19 +236,19 @@ bool NeonShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* v
 	}
 	m_fogBuffer->SetPrivateData(WKPDID_D3DDebugObjectName, sizeof("NeonFog") - 1, "NeonFog");
 
-	samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
-	samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
-	samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
-	samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-	samplerDesc.MipLODBias = 0.0f;
-	samplerDesc.MaxAnisotropy = 1;
-	samplerDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
-	samplerDesc.BorderColor[0] = 0;
+	samplerDesc.Filter = D3D11_FILTER_ANISOTROPIC;            // 비등방성: 비스듬한 면에서 납작해진 방향으로 여러 번 읽어 또렷하게
+	samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;       // U(가로) Clamp: 0~1을 넘으면 가장자리 픽셀을 그대로 씀 (간판 반대쪽 끝이 묻어 나오지 않게)
+	samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;       // V(세로) 위와 같음
+	samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;       // W(깊이) 3D 텍스처용이라 여기서는 안 쓰임
+	samplerDesc.MipLODBias = 0.0f;                            // 밉맵 단계 조절. 0 = 그대로, +면 더 흐린 단계, -면 더 선명한 단계
+	samplerDesc.MaxAnisotropy = 8;                            // 한 픽셀에 최대 몇 번 나눠 읽을지 (1~16). 클수록 또렷하지만 GPU 비용이 든다
+	samplerDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;     // 그림자 맵처럼 값을 비교하는 필터에서만 쓰임
+	samplerDesc.BorderColor[0] = 0;                           // 0~1 밖을 채울 색 RGBA. 주소 모드가 BORDER일 때만 쓰임
 	samplerDesc.BorderColor[1] = 0;
 	samplerDesc.BorderColor[2] = 0;
 	samplerDesc.BorderColor[3] = 0;
-	samplerDesc.MinLOD = 0;
-	samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
+	samplerDesc.MinLOD = 0;                                   // 쓸 수 있는 가장 선명한 밉맵 단계 (0 = 원본 크기)
+	samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;                   // 쓸 수 있는 가장 흐린 밉맵 단계 (제한 없음)
 
 	// 텍스처 샘플러 상태를 생성합니다.
 	result = device->CreateSamplerState(&samplerDesc, &m_sampleState);

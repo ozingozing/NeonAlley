@@ -40,8 +40,7 @@ ApplicationClass::ApplicationClass()
 
 	// 네온
 	m_NeonShader = 0;
-	m_neonTubeTexture = 0;
-	m_neonSignTexture = 0;
+	m_SignBody = 0;
 
 	// 반사 · 젖은 바닥
 	m_FloorShader = 0;
@@ -428,34 +427,54 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
-	// ===== 네온 =====
-	// Create and initialize the neon tube texture object.
-	strcpy_s(textureFilename1, "../Resource/neon_tube.tga");
-	m_neonTubeTexture = new TextureClass;
-	result = m_neonTubeTexture->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), textureFilename1);
+	// ===== 네온간판 =====
+	// 뒤판: cube.txt 모양에 어두운 그림
+	strcpy_s(modelFilename, "../Resource/cube.txt");
+	strcpy_s(textureFilename1, "../Resource/NeonAlleyProject/textures/glass_dark.png");
+	m_SignBody = new ModelClass;
+	result = m_SignBody->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), modelFilename, textureFilename1);
 	if (!result)
 	{
-		MessageBox(hwnd, L"Could not initialize the neon tube texture object.", L"Error", MB_OK);
-		return false;
-	}
-	// Create and initialize the neon sign texture object.
-	strcpy_s(textureFilename1, "../Resource/neon_sign.tga");
-	m_neonSignTexture = new TextureClass;
-	result = m_neonSignTexture->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), textureFilename1);
-	if (!result)
-	{
-		MessageBox(hwnd, L"Could not initialize the neon sign texture object.", L"Error", MB_OK);
+		MessageBox(hwnd, L"Could not initialize the sign body model object.", L"Error", MB_OK);
 		return false;
 	}
 
-	//                       위치(x, y, z)                    크기(절반값)                 Y회전  색      밝기
-	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 3.0f, -3.25f), XMFLOAT3(0.05f, 0.1f, 1.75f), 0.0f, kNeonPink,   4.0f, m_neonTubeTexture->GetTexture() });  // B: z -5 ~ -1.5
-	m_neonObjects.push_back({ XMFLOAT3(-2.9f, 4.0f,  9.0f),  XMFLOAT3(0.05f, 0.1f, 2.0f),  0.0f, kNeonCyan,   4.0f, m_neonTubeTexture->GetTexture() });  // D: z 7 ~ 11
-	m_neonObjects.push_back({ XMFLOAT3(2.9f, 3.5f, -8.0f),  XMFLOAT3(0.05f, 0.1f, 3.0f),  0.0f, kNeonCyan,   4.0f, m_neonTubeTexture->GetTexture() });  // E: z -11 ~ -5
-	m_neonObjects.push_back({ XMFLOAT3(2.9f, 5.0f,  7.5f),  XMFLOAT3(0.05f, 0.1f, 3.5f),  0.0f, kNeonPink,   4.0f, m_neonTubeTexture->GetTexture() });  // G: z 4 ~ 11
-	// F 간판: 벽(x = 3)에서 골목 쪽으로 튀어나온 판. x 1.8 ~ 3.0, y 2.6 ~ 3.8, 두께 0.1 (z 절반 0.05)
-	m_neonObjects.push_back({ XMFLOAT3(2.4f, 3.2f, -1.5f),  XMFLOAT3(0.6f,  0.6f, 0.05f), 0.0f, kNeonOrange, 4.0f, m_neonSignTexture->GetTexture() });  // F
+	for (const SignDef& sign : kSigns)
+	{
+		sprintf_s(textureFilename1, "../Resource/%s", sign.file);
+		TextureClass* texture = new TextureClass;
+		m_signTextures.push_back(texture);
+		result = texture->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), textureFilename1);
+		if (!result)
+		{
+			MessageBox(hwnd, L"Could not initialize a sign texture object.", L"Error", MB_OK);
+			return false;
+		}
 
+		// 빛나는 면: 색은 그림에 있으니 여기서는 흰색을 곱한다
+		m_neonObjects.push_back({
+			sign.position,
+			XMFLOAT3(sign.halfW, sign.halfH, 0.01f),
+			sign.rotationY,
+			XMFLOAT3(1.0f, 1.0f, 1.0f),
+			sign.intensity,
+			texture->GetTexture() 
+		});
+
+		// 뒤판: 간판이 보는 방향(front)의 반대쪽으로 7cm
+		if (sign.body)
+		{
+			float angle = XMConvertToRadians(sign.rotationY);
+			XMFLOAT3 front(-sinf(angle), 0.0f, -cosf(angle));
+			m_sceneObjects.push_back({ 
+				m_SignBody,
+				XMFLOAT3(sign.position.x - front.x * 0.07f, sign.position.y, sign.position.z - front.z * 0.07f),
+				XMFLOAT3(sign.halfW + 0.03f, sign.halfH + 0.03f, 0.05f),
+				sign.rotationY,
+				XMFLOAT2(1.0f, 1.0f) 
+			});
+		}
+	}
 
 	// ============== 반사 · 젖은 바닥: FloorShader, 반사 텍스처, 웅덩이 마스크, 물결 노멀맵 ==============
 	m_FloorShader = new FloorShaderClass;
@@ -831,18 +850,18 @@ void ApplicationClass::Shutdown()
 
 
 	// ============== 네온 ==============
-	if (m_neonSignTexture)
+	for (TextureClass* texture : m_signTextures)
 	{
-		m_neonSignTexture->Shutdown();
-		delete m_neonSignTexture;
-		m_neonSignTexture = 0;
+		texture->Shutdown();
+		delete texture;
 	}
+	m_signTextures.clear();
 
-	if (m_neonTubeTexture)
+	if (m_SignBody)
 	{
-		m_neonTubeTexture->Shutdown();
-		delete m_neonTubeTexture;
-		m_neonTubeTexture = 0;
+		m_SignBody->Shutdown();
+		delete m_SignBody;
+		m_SignBody = 0;
 	}
 
 	if (m_NeonShader)
