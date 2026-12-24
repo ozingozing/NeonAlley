@@ -35,6 +35,8 @@ ApplicationClass::ApplicationClass()
 	m_flatNormal = 0;
 	for (int i = 0; i < kBuildingCount; i++)
 		m_Buildings[i] = 0;
+	for (int i = 0; i < PROP_COUNT; i++)
+		m_Props[i] = 0;
 
 	// 네온
 	m_NeonShader = 0;
@@ -333,6 +335,27 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	sprintf_s(loadText, "[Load] buildings: %.2f s\n", loadSec);
 	OutputDebugStringA(loadText);
 
+	// 소품: 순서는 PropType과 똑같아야 한다
+	const char* propFiles[PROP_COUNT] =
+	{
+		"trashbag/trashbag.obj",
+		"Barrel_01/barrel_green.obj",
+		"Barrel_01/barrel_grey.obj",
+		"exterior_aircon_unit/aircon.obj",
+		"exterior_aircon_unit/aircon_rusted.obj",
+	};
+	for (int i = 0; i < PROP_COUNT; i++)
+	{
+		sprintf_s(modelFilename, "../Resource/NeonAlleyProject/%s", propFiles[i]);
+		m_Props[i] = new ModelClass;
+		result = m_Props[i]->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), modelFilename);
+		if (!result)
+		{
+			MessageBox(hwnd, L"Could not initialize a prop model object.", L"Error", MB_OK);
+			return false;
+		}
+	}
+
 	// ===== 골목 배치 (청사진: neonalley_layout.png) =====
 	// 골목은 z = -12 ~ 12 (길이 24m), 폭 6m. 건물 안쪽 면이 x = ±3
 	// 범위를 SceneObject로 바꾸는 공식:  위치 = (최소 + 최대) / 2,  크기 = (최대 - 최소) / 2
@@ -371,10 +394,25 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-1.0f, 9.0f,   25.0f),  XMFLOAT3(9.0f,  9.0f,  3.0f),  0.0f, XMFLOAT2(9.0f,  9.0f) });
 	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(19.0f, 6.0f,   25.0f),  XMFLOAT3(11.0f, 6.0f,  3.0f),  0.0f, XMFLOAT2(11.0f, 6.0f) });
 
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-2.3f,  0.5f,   -8.0f),  XMFLOAT3(0.5f,  0.5f,  0.5f),  15.0f, XMFLOAT2(0.5f,  0.5f) });	// 상자
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-2.5f,  0.35f,  -6.9f),  XMFLOAT3(0.35f, 0.35f, 0.35f), -20.0f, XMFLOAT2(0.35f, 0.35f) });
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.1f,  0.6f,    1.0f),  XMFLOAT3(0.6f,  0.6f,  0.6f),  40.0f, XMFLOAT2(0.6f,  0.6f) });
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.1f,  1.5f,    0.9f),  XMFLOAT3(0.3f,  0.3f,  0.3f),  25.0f, XMFLOAT2(0.3f,  0.3f) });
+	// 쓰레기봉투 묶음: 크기와 각도를 조금씩 다르게
+	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(-2.5f,  0.0f, -9.3f),  XMFLOAT3(1.6f,  1.6f,  1.6f),   20.0f, XMFLOAT2(1.0f, 1.0f) });	// A: 문 옆
+	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(-2.6f,  0.0f, -8.6f),  XMFLOAT3(1.35f, 1.35f, 1.35f), 130.0f, XMFLOAT2(1.0f, 1.0f) });
+	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(-1.95f, 0.0f, -8.9f),  XMFLOAT3(1.2f,  1.2f,  1.2f),  250.0f, XMFLOAT2(1.0f, 1.0f) });
+
+	// 드럼통 묶음: BAR 간판 옆, 셔터와 문 사이 벽
+	m_sceneObjects.push_back({ m_Props[PROP_BARREL_GREEN], XMFLOAT3(2.65f, 0.0f, 0.95f), XMFLOAT3(1.0f, 1.0f, 1.0f),  15.0f, XMFLOAT2(1.0f, 1.0f) });
+	m_sceneObjects.push_back({ m_Props[PROP_BARREL_GREY],  XMFLOAT3(2.1f,  0.0f, 1.2f),  XMFLOAT3(1.0f, 1.0f, 1.0f), 140.0f, XMFLOAT2(1.0f, 1.0f) });
+	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG],     XMFLOAT3(2.2f,  0.0f, 0.55f), XMFLOAT3(1.1f, 1.1f, 1.1f),  70.0f, XMFLOAT2(1.0f, 1.0f) });
+
+	// 에어컨: 왼쪽 벽이라 -90도 돌려 앞면이 골목(+x)을 보게 한다
+	m_sceneObjects.push_back({ m_Props[PROP_AIRCON_RUSTED], XMFLOAT3(-2.75f, 3.7f, -3.0f), XMFLOAT3(1.15f, 1.15f, 1.15f), -90.0f, XMFLOAT2(1.0f, 1.0f) });	// B: 창문 사이, 분홍 네온 바로 위
+	m_sceneObjects.push_back({ m_Props[PROP_AIRCON],        XMFLOAT3(-2.6f,  0.0f,  3.2f),  XMFLOAT3(1.35f, 1.35f, 1.35f), -90.0f, XMFLOAT2(1.0f, 1.0f) });	// C: 문 옆 바닥
+	m_sceneObjects.push_back({ m_Props[PROP_AIRCON_RUSTED], XMFLOAT3(-2.55f, 0.0f,  4.45f), XMFLOAT3(1.35f, 1.35f, 1.35f), -86.0f, XMFLOAT2(1.0f, 1.0f) });
+
+	// 안쪽 쓰레기봉투: 멀리 있는 네온 앞에 까만 윤곽
+	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(-2.5f,  0.0f, 6.1f), XMFLOAT3(1.75f, 1.75f, 1.75f), 300.0f, XMFLOAT2(1.0f, 1.0f) });
+	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(-2.55f, 0.0f, 6.9f), XMFLOAT3(1.5f,  1.5f,  1.5f),   80.0f, XMFLOAT2(1.0f, 1.0f) });
+	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(-1.9f,  0.0f, 6.5f), XMFLOAT3(1.3f,  1.3f,  1.3f),  190.0f, XMFLOAT2(1.0f, 1.0f) });
 
 	// 바닥은 벽돌타일을 깔자
 	const float wallTiling = 0.4f;
@@ -837,6 +875,16 @@ void ApplicationClass::Shutdown()
 			m_Buildings[i]->Shutdown();
 			delete m_Buildings[i];
 			m_Buildings[i] = 0;
+		}
+	}
+
+	for (int i = 0; i < PROP_COUNT; i++)
+	{
+		if (m_Props[i])
+		{
+			m_Props[i]->Shutdown();
+			delete m_Props[i];
+			m_Props[i] = 0;
 		}
 	}
 

@@ -161,6 +161,8 @@ private:
 	ModelClass* m_FloorCube;   // 아스팔트를 입힌 바닥
 	static const int kBuildingCount = 7;
 	ModelClass* m_Buildings[kBuildingCount];   // 건물 앞면 A~G
+	enum PropType { PROP_TRASHBAG, PROP_BARREL_GREEN, PROP_BARREL_GREY, PROP_AIRCON, PROP_AIRCON_RUSTED, PROP_COUNT };
+	ModelClass* m_Props[PROP_COUNT];
 	std::vector<SceneObject> m_sceneObjects;   // 골목에 놓을 물체 목록
 	TextureClass* m_flatNormal;            // 평평한 노멀 (1x1 연보라). 노멀맵이 없거나 껐을 때 쓴다
 	bool m_normalMapEnabled = true;        // N 키로 켜고 끔
