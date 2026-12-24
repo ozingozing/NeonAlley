@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #ifndef _MODELCLASS_H_
 #define _MODELCLASS_H_
 
@@ -66,6 +66,14 @@ class ModelClass
 		std::vector<unsigned char> data; // 내장 텍스처용 데이터
 	};
 
+	// 같은 재질로 그릴 인덱스 구간 하나 (책의 목차 한 줄)
+	struct SubMesh
+	{
+		unsigned int startIndex;   // 몇 번째 인덱스부터
+		unsigned int indexCount;   // 몇 개를 그릴지
+		int          textureIndex; // m_Textures의 몇 번 텍스처를 쓸지
+	};
+
 public:
 	ModelClass();
 	ModelClass(const ModelClass&);
@@ -96,6 +104,8 @@ public:
 	int GetIndexCount();
 	ID3D11ShaderResourceView* GetTexture(int);
 	ID3D11ShaderResourceView* GetTexture();
+	int GetSubMeshCount();
+	const SubMesh& GetSubMesh(int index);
 private:
 	// 내부 모델 로드 로직 (기존 Initialize의 앞부분)
 	bool InitializeModel(ID3D11Device* device, ID3D11DeviceContext* deviceContext, char* modelFilename);
@@ -134,7 +144,7 @@ private:
 	// 버텍스 버퍼에 저장하기 전에 임시로 보관하는 용도로 사용됩니다.
 	ModelType* m_model;
 	unsigned long* m_modelIndices;
-
+	std::vector<SubMesh> m_subMeshes;
 private:
 	int textureCount;
 	vector<TempTextureData> m_tempTextureList;

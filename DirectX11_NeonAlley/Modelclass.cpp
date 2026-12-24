@@ -1,4 +1,4 @@
-﻿////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 // filename: modelclass.cpp
 ////////////////////////////////////////////////////////////////////////////////
 #include "modelclass.h"
@@ -83,6 +83,16 @@ ID3D11ShaderResourceView* ModelClass::GetTexture()
 	return m_Textures[0].GetTexture();
 }
 
+int ModelClass::GetSubMeshCount()
+{
+	return (int)m_subMeshes.size();
+}
+
+const ModelClass::SubMesh& ModelClass::GetSubMesh(int index)
+{
+	return m_subMeshes[index];
+}
+
 bool ModelClass::InitializeModel(ID3D11Device* device, ID3D11DeviceContext* deviceContext, char* modelFilename)
 {
 	bool result;
@@ -151,7 +161,8 @@ bool ModelClass::ProcessTextures(ID3D11Device* device, ID3D11DeviceContext* devi
 			}
 			else {
 				// 경로를 이용한 외부 파일 로드
-				m_Textures[i].Initialize(device, deviceContext, const_cast<char*>(data.path.c_str()));
+				result = m_Textures[i].Initialize(device, deviceContext, const_cast<char*>(data.path.c_str()));
+				if (!result) return false;
 			}
 		}
 	}
@@ -388,25 +399,16 @@ void ModelClass::RenderBuffers(ID3D11DeviceContext* deviceContext)
 //The ReleaseTexture function will release the texture object that was created and loaded during the LoadTexture function.
 void ModelClass::ReleaseTexture()
 {
-	// Release the texture object.
-	if (m_Texture)
+	if (m_Textures)
 	{
-		m_Textures->Shutdown();
-		delete m_Textures;
-		m_Textures = 0;
-	}
-
-	if(textureCount > 0 && m_Textures)
-	{
-		for (int i = 0; i < textureCount; i++)
+		int count = (textureCount > 0) ? textureCount : m_textureCount;
+		for (int i = 0; i < count; i++)
 		{
 			m_Textures[i].Shutdown();
 		}
-		delete[] m_Textures;
-		m_Textures = nullptr;
-		textureCount = 0;
+		delete[] m_Textures;   // new[]로 만들었으니 delete[]
+		m_Textures = 0;
 	}
-
 	return;
 }
 
@@ -421,144 +423,117 @@ bool ModelClass::LoadModel_fbx(char* filename)
 {
 	Assimp::Importer importer;
 	const aiScene* pScene = importer.ReadFile(filename,
-		aiProcess_Triangulate |           // 모든 폴리곤을 삼각형으로 변환
-		aiProcess_ConvertToLeftHanded |   // DX11의 왼손 좌표계로 변환
-		aiProcess_GenSmoothNormals |      // 법선이 없으면 생성
-		aiProcess_CalcTangentSpace        // 탄젠트 공간 계산 (노멀맵용)
+		aiProcess_Triangulate |            // 모든 폴리곤을 삼각형으로 변환
+		aiProcess_ConvertToLeftHanded |    // DX11의 왼손 좌표계로 변환
+		aiProcess_GenSmoothNormals |       // 법선이 없으면 생성
+		aiProcess_CalcTangentSpace |       // 탄젠트 공간 계산 (노멀맵용)
+		aiProcess_JoinIdenticalVertices    // 똑같은 정점은 하나로 합치기
 	);
 
-	if (!pScene || pScene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !pScene->mRootNode) {
-		// 에러 처리: importer.GetErrorString() 사용
+	if (!pScene || pScene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !pScene->mRootNode)
+	{
 		return false;
 	}
 
-	// 1. 첫 번째 메시를 가져오기(단일 모델 기준)
-	aiMesh* mesh = pScene->mMeshes[0];
-	aiMaterial* material = pScene->mMaterials[mesh->mMaterialIndex];
+	// 모델 파일이 있는 폴더. 텍스처 경로는 이 폴더 기준으로 적혀 있다
+	// 1. 전체 경로를 받는다
+	// EX) folder = "../Resource/buildings/building_A.obj"
+	std::string folder = filename;
+	// 2. 마지막 /가 몇 번째 글자인지 찾는다
+	// EX) ../Resource/buildings/building_A.obj
+	size_t slash = folder.find_last_of("/\\");
+	// 3. 처음부터 거기까지만 남긴다
+	// EX) "../Resource/buildings/"
+	folder = (slash == std::string::npos) ? "" : folder.substr(0, slash + 1);
 
-	// 2. 정점 및 인덱스 개수 설정
-	m_vertexCount = mesh->mNumVertices;
-	m_indexCount = mesh->mNumFaces * 3; // 삼각형이므로 각 면마다 3개의 인덱스
+	// 1. 메시(재질별 조각)를 모두 더해 전체 크기를 구한다
+	m_vertexCount = 0;
+	m_indexCount = 0;
+	for (unsigned int m = 0; m < pScene->mNumMeshes; m++)
+	{
+		m_vertexCount += pScene->mMeshes[m]->mNumVertices;
+		m_indexCount += pScene->mMeshes[m]->mNumFaces * 3;
+	}
 
-	// 3. m_model 배열 할당
-	m_model = new ModelType[m_vertexCount];
-	if (!m_model) return false;
-
+	m_model = new ModelType[m_vertexCount]();
 	m_modelIndices = new unsigned long[m_indexCount];
-	if (!m_modelIndices) return false;
-
-	// 4. 정점 데이터 읽어오기
-	for (unsigned int i = 0; i < m_vertexCount; i++)
-	{
-		// 위치
-		m_model[i].x = mesh->mVertices[i].x;
-		m_model[i].y = mesh->mVertices[i].y;
-		m_model[i].z = mesh->mVertices[i].z;
-
-		// 텍스쳐 좌표 (UV) - 첫 번째 채널(0) 확인 후 할당
-		if (mesh->HasTextureCoords(0))
-		{
-			m_model[i].tu = mesh->mTextureCoords[0][i].x;
-			m_model[i].tv = mesh->mTextureCoords[0][i].y;
-		}
-		else
-		{
-			m_model[i].tu = 0.0f;
-			m_model[i].tv = 0.0f;
-		}
-
-		// 법선 확인
-		if (mesh->HasNormals())
-		{
-			m_model[i].nx = mesh->mNormals[i].x;
-			m_model[i].ny = mesh->mNormals[i].y;
-			m_model[i].nz = mesh->mNormals[i].z;
-		}
-		else
-		{
-			m_model[i].nx = 0.0f;
-			m_model[i].ny = 0.0f;
-			m_model[i].nz = 0.0f;
-		}
-
-		// Tangent과 Bitangent 확인
-		if (mesh->HasTangentsAndBitangents())
-		{
-			m_model[i].tx = mesh->mTangents[i].x;
-			m_model[i].ty = mesh->mTangents[i].y;
-			m_model[i].tz = mesh->mTangents[i].z;
-
-			m_model[i].bx = mesh->mBitangents[i].x;
-			m_model[i].by = mesh->mBitangents[i].y;
-			m_model[i].bz = mesh->mBitangents[i].z;
-		}
-	}
-
-	//실제 face 인덱스 복사
-	unsigned int indexOffset = 0;
-	for (unsigned int f = 0; f < mesh->mNumFaces; f++) {
-		const aiFace& face = mesh->mFaces[f];
-
-		if (face.mNumIndices != 3) continue;
-
-		m_modelIndices[indexOffset++] = face.mIndices[0];
-		m_modelIndices[indexOffset++] = face.mIndices[1];
-		m_modelIndices[indexOffset++] = face.mIndices[2];
-	}
-
-	m_indexCount = indexOffset; // 실제로 복사된 인덱스 수로 업데이트
-
-	// --- 텍스처 처리 로직 시작 ---
-
-	// 로드하고자 하는 텍스처 타입들을 정의합니다.
-	aiTextureType types[] = {
-		aiTextureType_DIFFUSE,
-		aiTextureType_NORMALS
-	};
-	// 임시로 데이터를 담을 vector (Initialize에서 사용할 용도)
 	m_tempTextureList.clear();
+	m_subMeshes.clear();
 
-	for (auto type : types)
+	// 2. 메시를 하나씩 이어 붙이면서 목차(SubMesh)를 적는다
+	unsigned int vertexStart = 0;
+	unsigned int indexStart = 0;
+	for (unsigned int m = 0; m < pScene->mNumMeshes; m++)
 	{
-		if (material->GetTextureCount(type) > 0)
-		{
-			aiString texPath;
-			if (material->GetTexture(type, 0, &texPath) == AI_SUCCESS)
-			{
-				TempTextureData tempData;
-				const aiTexture* embeddedTex = pScene->GetEmbeddedTexture(texPath.C_Str());
+		const aiMesh* mesh = pScene->mMeshes[m];
 
-				if (embeddedTex)
-				{
-					tempData.isEmbedded = true;
-					if (embeddedTex->mHeight == 0)
-					{
-						tempData.isCompressed = true;
-						tempData.width = embeddedTex->mWidth; // 전체 바이트 크기
-						tempData.height = 0; // 구분용
-						const unsigned char* src = reinterpret_cast<const unsigned char*>(embeddedTex->pcData);
-						tempData.data.assign(src, src + embeddedTex->mWidth);
-					}
-					else
-					{
-						tempData.isCompressed = false;
-						tempData.width = embeddedTex->mWidth;
-						tempData.height = embeddedTex->mHeight;
-						size_t texelCount = static_cast<size_t>(embeddedTex->mWidth) * static_cast<size_t>(embeddedTex->mHeight);
-						size_t byteSize = texelCount * 4; // RGBA8888
-						const unsigned char* src = reinterpret_cast<const unsigned char*>(embeddedTex->pcData);
-						tempData.data.assign(src, src + byteSize);
-					}
-				}
-				else
-				{
-					tempData.isEmbedded = false;
-					tempData.path = texPath.C_Str();
-				}
-				m_tempTextureList.push_back(tempData);
+		for (unsigned int i = 0; i < mesh->mNumVertices; i++)
+		{
+			ModelType& v = m_model[vertexStart + i];
+			v.x = mesh->mVertices[i].x;
+			v.y = mesh->mVertices[i].y;
+			v.z = mesh->mVertices[i].z;
+
+			if (mesh->HasTextureCoords(0))
+			{
+				v.tu = mesh->mTextureCoords[0][i].x;
+				v.tv = mesh->mTextureCoords[0][i].y;
+			}
+			if (mesh->HasNormals())
+			{
+				v.nx = mesh->mNormals[i].x;
+				v.ny = mesh->mNormals[i].y;
+				v.nz = mesh->mNormals[i].z;
+			}
+			if (mesh->HasTangentsAndBitangents())
+			{
+				v.tx = mesh->mTangents[i].x;
+				v.ty = mesh->mTangents[i].y;
+				v.tz = mesh->mTangents[i].z;
+				v.bx = mesh->mBitangents[i].x;
+				v.by = mesh->mBitangents[i].y;
+				v.bz = mesh->mBitangents[i].z;
 			}
 		}
+
+		// 정점을 이어 붙였으니, 정점 번호도 앞에 있는 개수만큼 밀어 준다
+		unsigned int count = 0;
+		for (unsigned int f = 0; f < mesh->mNumFaces; f++)
+		{
+			const aiFace& face = mesh->mFaces[f];
+			if (face.mNumIndices != 3) continue;
+
+			for (int k = 0; k < 3; k++)
+			{
+				m_modelIndices[indexStart + count] = vertexStart + face.mIndices[k];
+				count++;
+			}
+		}
+
+		// 이 재질의 색 텍스처
+		aiString texPath;
+		const aiMaterial* material = pScene->mMaterials[mesh->mMaterialIndex];
+		if (material->GetTexture(aiTextureType_DIFFUSE, 0, &texPath) != AI_SUCCESS)
+		{
+			return false;   // 색 텍스처가 없는 재질은 아직 지원하지 않는다
+		}
+
+		TempTextureData tempData = {};
+		tempData.isEmbedded = false;
+		tempData.path = folder + texPath.C_Str();
+		m_tempTextureList.push_back(tempData);
+
+		// 목차 한 줄: 몇 번부터, 몇 개, 몇 번 텍스처
+		SubMesh subMesh;
+		subMesh.startIndex = indexStart;
+		subMesh.indexCount = count;
+		subMesh.textureIndex = (int)m_tempTextureList.size() - 1;
+		m_subMeshes.push_back(subMesh);
+
+		vertexStart += mesh->mNumVertices;
+		indexStart += count;   // 다음 재질의 시작 번호
 	}
+	m_indexCount = indexStart;
 
 	return true;
 }
@@ -615,6 +590,10 @@ bool ModelClass::LoadModel_txt(char* filename)
 
 	// Close the model file.
 	fin.close();
+
+	// 텍스트 모델은 재질이 하나라 목차도 한 줄
+	m_subMeshes.clear();
+	m_subMeshes.push_back({ 0, (unsigned int)m_indexCount, 0 });
 
 	return true;
 }

@@ -156,6 +156,10 @@ private:
 	/////// 장면: 건물·바닥 ///////
 	TextureShaderClass* m_TextureShader;
 	ModelClass* m_Cube;
+	ModelClass* m_BrickCube;   // 벽돌을 입힌 상자 (건물 벽)
+	ModelClass* m_FloorCube;   // 아스팔트를 입힌 바닥
+	static const int kBuildingCount = 7;
+	ModelClass* m_Buildings[kBuildingCount];   // 건물 앞면 A~G
 	std::vector<SceneObject> m_sceneObjects;   // 골목에 놓을 물체 목록
 
 	/////// 네온 ///////

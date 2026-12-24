@@ -30,6 +30,10 @@ ApplicationClass::ApplicationClass()
 	// 장면
 	m_TextureShader = 0;
 	m_Cube = 0;
+	m_BrickCube = 0;
+	m_FloorCube = 0;
+	for (int i = 0; i < kBuildingCount; i++)
+		m_Buildings[i] = 0;
 
 	// 네온
 	m_NeonShader = 0;
@@ -93,10 +97,10 @@ void ApplicationClass::SampleCamPath(float t, XMFLOAT3& pos, float& yaw, float& 
 			kCamPath[i + 1].t > t)
 		{
 			float s = (t - kCamPath[i].t) / (kCamPath[i + 1].t - kCamPath[i].t);
-			
+
 			CamKey a = kCamPath[i];
 			CamKey b = kCamPath[i + 1];
-			
+
 			XMStoreFloat3(&pos, XMVectorLerp(XMLoadFloat3(&a.pos), XMLoadFloat3(&b.pos), s));
 			yaw = a.yaw + (b.yaw - a.yaw) * s;
 			pitch = a.pitch + (b.pitch - a.pitch) * s;
@@ -277,34 +281,86 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+	// 벽돌 상자: 모양은 cube.txt 그대로, 텍스처만 벽돌
+	strcpy_s(textureFilename1, "../Resource/NeonAlleyProject/textures/brick_wall_10_diff_2k.jpg");
+	m_BrickCube = new ModelClass;
+	result = m_BrickCube->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), modelFilename, textureFilename1);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the brick cube model object.", L"Error", MB_OK);
+		return false;
+	}
+
+	// 바닥 상자: 모양은 cube.txt 그대로, 텍스처만 아스팔트
+	strcpy_s(modelFilename, "../Resource/cube.txt");
+	strcpy_s(textureFilename1, "../Resource/NeonAlleyProject/textures/asphalt_02_diff_2k.jpg");
+	m_FloorCube = new ModelClass;
+	result = m_FloorCube->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), modelFilename, textureFilename1);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the floor cube model object.", L"Error", MB_OK);
+		return false;
+	}
+
+	// 건물 앞면 A~G: 재질이 여러 개인 모델
+	for (int i = 0; i < kBuildingCount; i++)
+	{
+		sprintf_s(modelFilename, "../Resource/NeonAlleyProject/buildings/building_%c.obj", 'A' + i);
+		m_Buildings[i] = new ModelClass;
+		result = m_Buildings[i]->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(), modelFilename);
+		if (!result)
+		{
+			MessageBox(hwnd, L"Could not initialize a building model object.", L"Error", MB_OK);
+			return false;
+		}
+	}
 	// ===== 골목 배치 (청사진: neonalley_layout.png) =====
 	// 골목은 z = -12 ~ 12 (길이 24m), 폭 6m. 건물 안쪽 면이 x = ±3
 	// 범위를 SceneObject로 바꾸는 공식:  위치 = (최소 + 최대) / 2,  크기 = (최대 - 최소) / 2
 	// 건물 깊이는 6m로 통일: 왼쪽 x = -9 ~ -3 (중심 -6), 오른쪽 x = 3 ~ 9 (중심 6)
 	//                         모델     위치(x, y, z)                       크기(절반값)                      Y회전
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(0.0f, -0.05f,   7.0f),  XMFLOAT3(30.0f, 0.05f, 21.0f), 0.0f, XMFLOAT2(30.0f, 21.0f) });
+	m_sceneObjects.push_back({ m_FloorCube, XMFLOAT3(0.0f, -0.05f,   7.0f),  XMFLOAT3(30.0f, 0.05f, 21.0f), 0.0f, XMFLOAT2(20.0f, 14.0f) });
+	// 건물 몸통: 창문이 들어갈 자리만큼 벽보다 0.5 m 뒤로
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-6.5f,  6.0f, -9.0f), XMFLOAT3(3.0f,  6.0f, 3.0f), 0.0f, XMFLOAT2(3.0f,  6.0f) });	// A
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-6.5f,  9.0f, -3.0f), XMFLOAT3(3.0f,  9.0f, 3.0f), 0.0f, XMFLOAT2(3.0f,  9.0f) });	// B
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-6.5f,  4.5f,  3.0f), XMFLOAT3(3.0f,  4.5f, 3.0f), 0.0f, XMFLOAT2(3.0f,  4.5f) });	// C
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-6.5f,  7.5f,  9.0f), XMFLOAT3(3.0f,  7.5f, 3.0f), 0.0f, XMFLOAT2(3.0f,  7.5f) });	// D
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(6.5f,  7.5f, -7.5f), XMFLOAT3(3.0f,  7.5f, 4.5f), 0.0f, XMFLOAT2(4.5f,  7.5f) });	// E
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(6.5f,  4.5f,  0.0f), XMFLOAT3(3.0f,  4.5f, 3.0f), 0.0f, XMFLOAT2(3.0f,  4.5f) });	// F
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(6.5f, 10.5f,  7.5f), XMFLOAT3(3.0f, 10.5f, 4.5f), 0.0f, XMFLOAT2(4.5f, 10.5f) });	// G
 
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-6.0f,  6.0f,   -9.0f),  XMFLOAT3(3.0f, 6.0f,  3.0f),   0.0f, XMFLOAT2(3.0f,  6.0f) });	// A
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-6.0f,  9.0f,   -3.25f), XMFLOAT3(3.0f, 9.0f,  2.75f),  0.0f, XMFLOAT2(2.75f, 9.0f) });	// B
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-6.0f,  4.5f,    3.25f), XMFLOAT3(3.0f, 4.5f,  2.75f),  0.0f, XMFLOAT2(2.75f, 4.5f) });	// C
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-6.0f,  7.5f,    9.0f),  XMFLOAT3(3.0f, 7.5f,  3.0f),   0.0f, XMFLOAT2(3.0f,  7.5f) });	// D
+	// 건물 앞면: 원점이 "벽면 · 바닥 · 가운데"라서 벽이 설 자리에 그대로 놓는다
+	const XMFLOAT3 buildingPos[kBuildingCount] =
+	{
+		XMFLOAT3(-3.0f, 0.0f, -9.0f),   // A
+		XMFLOAT3(-3.0f, 0.0f, -3.0f),   // B
+		XMFLOAT3(-3.0f, 0.0f,  3.0f),   // C
+		XMFLOAT3(-3.0f, 0.0f,  9.0f),   // D
+		XMFLOAT3(3.0f, 0.0f, -7.5f),	// E
+		XMFLOAT3(3.0f, 0.0f,  0.0f),	// F
+		XMFLOAT3(3.0f, 0.0f,  7.5f),	// G
+	};
+	for (int i = 0; i < kBuildingCount; i++)
+	{
+		m_sceneObjects.push_back({ m_Buildings[i], buildingPos[i], XMFLOAT3(1.0f, 1.0f, 1.0f), 0.0f, XMFLOAT2(1.0f, 1.0f) });
+	}
 
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(6.0f,  7.5f,   -8.0f),  XMFLOAT3(3.0f, 7.5f,  4.0f),   0.0f, XMFLOAT2(4.0f,  7.5f) });	// E
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(6.0f,  5.0f,   -0.5f),  XMFLOAT3(3.0f, 5.0f,  3.5f),   0.0f, XMFLOAT2(3.5f,  5.0f) });	// F
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(6.0f, 10.0f,    7.5f),  XMFLOAT3(3.0f, 10.0f, 4.5f),   0.0f, XMFLOAT2(4.5f, 10.0f) });	// G
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-19.5f, 7.0f,    7.0f),  XMFLOAT3(10.5f, 7.0f,  5.0f),  0.0f, XMFLOAT2(10.5f, 7.0f) });	// 큰길 이쪽 왼쪽
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(19.5f, 8.0f,    7.5f),  XMFLOAT3(10.5f, 8.0f,  4.5f),  0.0f, XMFLOAT2(10.5f, 8.0f) });	// 큰길 이쪽 오른쪽
 
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-19.5f, 7.0f,    7.0f),  XMFLOAT3(10.5f, 7.0f,  5.0f),  0.0f, XMFLOAT2(10.5f, 7.0f) });	// 큰길 이쪽 왼쪽
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(19.5f, 8.0f,    7.5f),  XMFLOAT3(10.5f, 8.0f,  4.5f),  0.0f, XMFLOAT2(10.5f, 8.0f) });	// 큰길 이쪽 오른쪽
-
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-20.0f, 7.0f,   25.0f),  XMFLOAT3(10.0f, 7.0f,  3.0f),  0.0f, XMFLOAT2(10.0f, 7.0f) });	// 맞은편
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-1.0f, 9.0f,   25.0f),  XMFLOAT3(9.0f,  9.0f,  3.0f),  0.0f, XMFLOAT2(9.0f,  9.0f) });
-	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(19.0f, 6.0f,   25.0f),  XMFLOAT3(11.0f, 6.0f,  3.0f),  0.0f, XMFLOAT2(11.0f, 6.0f) });
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-20.0f, 7.0f,   25.0f),  XMFLOAT3(10.0f, 7.0f,  3.0f),  0.0f, XMFLOAT2(10.0f, 7.0f) });	// 맞은편
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-1.0f, 9.0f,   25.0f),  XMFLOAT3(9.0f,  9.0f,  3.0f),  0.0f, XMFLOAT2(9.0f,  9.0f) });
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(19.0f, 6.0f,   25.0f),  XMFLOAT3(11.0f, 6.0f,  3.0f),  0.0f, XMFLOAT2(11.0f, 6.0f) });
 
 	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-2.3f,  0.5f,   -8.0f),  XMFLOAT3(0.5f,  0.5f,  0.5f),  15.0f, XMFLOAT2(0.5f,  0.5f) });	// 상자
 	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(-2.5f,  0.35f,  -6.9f),  XMFLOAT3(0.35f, 0.35f, 0.35f), -20.0f, XMFLOAT2(0.35f, 0.35f) });
 	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.1f,  0.6f,    1.0f),  XMFLOAT3(0.6f,  0.6f,  0.6f),  40.0f, XMFLOAT2(0.6f,  0.6f) });
 	m_sceneObjects.push_back({ m_Cube, XMFLOAT3(2.1f,  1.5f,    0.9f),  XMFLOAT3(0.3f,  0.3f,  0.3f),  25.0f, XMFLOAT2(0.3f,  0.3f) });
 
+	// 바닥은 벽돌타일을 깔자
+	const float wallTiling = 0.4f;
+	m_sceneObjects[0].uvTiling.x *= wallTiling;
+	m_sceneObjects[0].uvTiling.y *= wallTiling;
 
 	// ============== 네온: 셰이더, 마스크 텍스처, 네온 배치 ==============
 	m_NeonShader = new NeonShaderClass;
@@ -589,7 +645,7 @@ void ApplicationClass::Shutdown()
 		delete m_Rain;
 		m_Rain = 0;
 	}
-	
+
 	if (m_RainQuad)
 	{
 		m_RainQuad->Shutdown();
@@ -741,7 +797,30 @@ void ApplicationClass::Shutdown()
 
 
 	// ============== 장면 ==============
-	// Release the cube model object.
+	if (m_FloorCube)
+	{
+		m_FloorCube->Shutdown();
+		delete m_FloorCube;
+		m_FloorCube = 0;
+	}
+
+	for (int i = 0; i < kBuildingCount; i++)
+	{
+		if (m_Buildings[i])
+		{
+			m_Buildings[i]->Shutdown();
+			delete m_Buildings[i];
+			m_Buildings[i] = 0;
+		}
+	}
+
+	if (m_BrickCube)
+	{
+		m_BrickCube->Shutdown();
+		delete m_BrickCube;
+		m_BrickCube = 0;
+	}
+
 	if (m_Cube)
 	{
 		m_Cube->Shutdown();
@@ -932,7 +1011,7 @@ bool ApplicationClass::Frame(InputClass* Input)
 	// 물결 시간: 지난 프레임 이후 흐른 초를 더한다 (FPS와 상관없는 속도). float 정밀도를 위해 1000초마다 되돌림
 	m_rippleTime += m_Timer->GetTime();
 	if (m_rippleTime > 1000.f) m_rippleTime -= 1000;
-	
+
 	m_Rain->Frame(m_Timer->GetTime());
 
 	// 빛은 프레임마다 한 번만 보낸다 (#12). 반사 패스와 장면 패스가 같이 쓴다
@@ -985,14 +1064,20 @@ bool ApplicationClass::RenderReflectionToTexture()
 		worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;
 
 		m_sceneObjects[i].model->Render(m_Direct3D->GetDeviceContext());
-		result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
-			m_sceneObjects[i].model->GetIndexCount(),
-			worldMatrix, reflectionViewMatrix, projectionMatrix,
-			m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling,
-			XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), GetDrawFogDensity(), m_fogColor);
-		if (!result)
+		// 재질마다 나눠 그린다
+		for (int s = 0; s < m_sceneObjects[i].model->GetSubMeshCount(); s++)   
 		{
-			return false;
+			const auto& sub = m_sceneObjects[i].model->GetSubMesh(s);
+			result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
+				sub.indexCount,
+				worldMatrix, reflectionViewMatrix, projectionMatrix,
+				m_sceneObjects[i].model->GetTexture(sub.textureIndex), m_sceneObjects[i].uvTiling,
+				XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), GetDrawFogDensity(), m_fogColor,
+				sub.startIndex);
+			if (!result)
+			{
+				return false;
+			}
 		}
 	}
 
@@ -1023,7 +1108,7 @@ bool ApplicationClass::RenderReflectionToTexture()
 	}
 	// 블렌드 상태는 바꿀 때까지 남는다 → 반드시 끄기 (안 끄면 다음 장면 패스의 벽까지 가산으로 그려짐)
 	m_Direct3D->DisableAdditiveBlending();
-	
+
 	return true;
 }
 
@@ -1207,7 +1292,7 @@ bool ApplicationClass::Render()
 		XMMATRIX rotationMatrix = XMMatrixRotationY(XMConvertToRadians(m_sceneObjects[i].rotationY));
 		XMMATRIX moveMatrix = XMMatrixTranslation(m_sceneObjects[i].position.x, m_sceneObjects[i].position.y, m_sceneObjects[i].position.z);
 		worldMatrix = scaleMatrix * rotationMatrix * moveMatrix;
-		
+
 		m_sceneObjects[i].model->Render(m_Direct3D->GetDeviceContext());
 
 		if (i == 0)
@@ -1230,11 +1315,20 @@ bool ApplicationClass::Render()
 		}
 		else
 		{
-			result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
-				m_sceneObjects[i].model->GetIndexCount(),
-				worldMatrix, viewMatrix, projectionMatrix,
-				m_sceneObjects[i].model->GetTexture(), m_sceneObjects[i].uvTiling,
-				m_camPos, GetDrawFogDensity(), m_fogColor);
+			for (int s = 0; s < m_sceneObjects[i].model->GetSubMeshCount(); s++)   // 재질마다 나눠 그린다
+			{
+				const auto& sub = m_sceneObjects[i].model->GetSubMesh(s);
+				result = m_TextureShader->Render(m_Direct3D->GetDeviceContext(),
+					sub.indexCount,
+					worldMatrix, viewMatrix, projectionMatrix,
+					m_sceneObjects[i].model->GetTexture(sub.textureIndex), m_sceneObjects[i].uvTiling,
+					m_camPos, GetDrawFogDensity(), m_fogColor,
+					sub.startIndex);
+				if (!result)
+				{
+					return false;
+				}
+			}
 		}
 
 		if (!result)
@@ -1321,7 +1415,7 @@ bool ApplicationClass::Render()
 			m_camPos, XMFLOAT2(0.002f, 0.3f),
 			m_Rain->GetFallOffset(), m_Rain->GetBoxSize(), GetDrawFogDensity());
 		if (!result)
-		{ 
+		{
 			m_Direct3D->TurnZBufferOff();          // 실패해도 상태는 되돌려 둔다 (블룸 3-A와 같은 방식)
 			m_Direct3D->DisableAdditiveBlending();
 			return false;

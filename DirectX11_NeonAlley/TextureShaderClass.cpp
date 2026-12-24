@@ -74,7 +74,8 @@ void TextureShaderClass::Shutdown()
 bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCount, XMMATRIX worldMatrix, XMMATRIX viewMatrix,
 	XMMATRIX projectionMatrix,
 	ID3D11ShaderResourceView* texture,
-	XMFLOAT2 uvTiling, XMFLOAT3 cameraPos, float fogDensity, XMFLOAT3 fogColor)
+	XMFLOAT2 uvTiling, XMFLOAT3 cameraPos, float fogDensity, XMFLOAT3 fogColor,
+	unsigned int startIndex)
 {
 	bool result;
 
@@ -92,12 +93,14 @@ bool TextureShaderClass::Render(ID3D11DeviceContext* deviceContext, int indexCou
 	}
 
 	// 이제 셰이더를 사용하여 준비된 버퍼를 렌더링합니다.
-	RenderShader(deviceContext, indexCount);
+	RenderShader(deviceContext, indexCount, startIndex);
 
 	return true;
 }
 
-bool TextureShaderClass::SetLights(ID3D11DeviceContext* device, XMFLOAT3 ambient, const PointLight* lights, int count)
+bool TextureShaderClass::SetLights(
+	ID3D11DeviceContext* device,
+	XMFLOAT3 ambient, const PointLight* lights, int count)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -536,7 +539,7 @@ bool TextureShaderClass::SetShaderParameters(
 	return true;
 }
 // RenderShader는 폴리곤을 렌더링하기 위해 셰이더 테크닉을 호출합니다.
-void TextureShaderClass::RenderShader(ID3D11DeviceContext* deviceContext, int indexCount)
+void TextureShaderClass::RenderShader(ID3D11DeviceContext* deviceContext, int indexCount, unsigned int startIndex)
 {
 	// 버텍스 입력 레이아웃을 설정합니다.
 	deviceContext->IASetInputLayout(m_layout);
@@ -549,7 +552,7 @@ void TextureShaderClass::RenderShader(ID3D11DeviceContext* deviceContext, int in
 	deviceContext->PSSetSamplers(0, 1, &m_sampleState);
 
 	// 삼각형을 렌더링합니다.
-	deviceContext->DrawIndexed(indexCount, 0, 0);
+	deviceContext->DrawIndexed(indexCount, startIndex, 0);
 
 	return;
 }
