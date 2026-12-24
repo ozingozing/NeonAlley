@@ -294,8 +294,8 @@ bool FloorShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR* 
 
 	// 여기서 샘플러 상태 설명을 설정한 후 픽셀 셰이더에 전달할 수 있습니다.
 	// 텍스처 샘플러 설명에서 가장 중요한 요소는 Filter입니다. Filter는 폴리곤 면에 텍스처의 최종 모습을 만들기 위해 어떤 픽셀을 사용하거나 결합할지를 결정합니다.
-	// 여기서는 처리 비용이 더 많이 들지만 최고의 시각적 결과를 제공하는 D3D11_FILTER_MIN_MAG_MIP_LINEAR를 사용합니다.
-	// 이는 샘플러에게 축소(minification), 확대(magnification), 밉 레벨 샘플링에 대해 선형 보간(linear interpolation)을 사용하도록 지시합니다.
+	// 여기서는 비스듬한 면도 또렷하게 보이도록 D3D11_FILTER_ANISOTROPIC(비등방성 필터)을 사용합니다.
+	// 선형 보간(MIN_MAG_MIP_LINEAR)은 비스듬한 면을 가로세로 똑같이 흐리게 해서 간판 글자가 뭉개졌습니다.
 	// AddressU와 AddressV는 Wrap으로 설정되어 좌표가 0.0f와 1.0f 사이에 머무르도록 보장합니다. 이 범위를 벗어나는 값은 감싸져서 0.0f와 1.0f 사이에 위치하게 됩니다.
 	// 샘플러 상태 설명의 다른 모든 설정은 기본값입니다.
 		// 텍스처 샘플러 상태 설명을 생성합니다.

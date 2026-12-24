@@ -85,12 +85,13 @@ namespace
 	};
 
 	// ===== 간판이 내는 빛 =====
-	// 간판 앞 40cm쯤에 둔다. 마지막 XMFLOAT3 = 막대의 절반 길이 (세로 간판은 y, 벽 간판은 z)
+	// 튀어나온 간판은 뒤판 속에(앞면에 반사 얼룩이 안 생김),
+	// 벽 간판은 40cm쯤 앞에 둔다. 마지막 XMFLOAT3 = 막대의 절반 길이 (세로 간판은 y, 벽 간판은 z)
 	const XMFLOAT3 kWarm(1.0f, 0.5f, 0.2f);
 	const XMFLOAT3 kRed(1.0f, 0.2f, 0.08f);
 	const XMFLOAT3 kViolet(0.6f, 0.2f, 1.0f);
 	const XMFLOAT3 kGreen(0.15f, 1.0f, 0.45f);
-	const float kSignLight = 3.0f;   // 간판 빛 전체 밝기. 너무 밝으면 이것만 줄인다
+	const float kSignLight = 5.0f;   // 간판 빛 전체 밝기. 너무 밝으면 이것만 줄인다
 
 	//   위치                               반경   색             세기
 	const TextureShaderClass::PointLight kLights[] =
@@ -238,7 +239,7 @@ private:
 	bool  m_bloomUseChain = true;        // true: 다운/업 체인, false: 가우시안 핑퐁
 	float m_bloomStrengthChain = 0.8f;   // 체인 방식의 세기 (레벨 4개를 더해 총 밝기가 약 4배라 블러보다 작게)
 	bool  m_prevChainKey = false;        // 6번 키 "누른 순간" 판단용
-	static const int kBloomMipCount = 4;   // 블룸 다운체인 단계 수
+	static const int kBloomMipCount = 5;   // 블룸 다운체인 단계 수
 
 	bool m_bloomUse13Tap = true;   // false: 4탭 다운샘플, true: 13탭 다운샘플
 	bool m_prevTapKey = false;      // 7번 키 "누른 순간" 판단용

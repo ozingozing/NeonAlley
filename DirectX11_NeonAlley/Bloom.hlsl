@@ -12,7 +12,7 @@ cbuffer BrightPassBufferType : register(b0)
 
 cbuffer GaussianBlurBufferType : register(b1)
 {
-    float2 texelStep; // 한 칸 이동량: 가로 (1/400, 0), 세로 (0, 1/300)
+    float2 texelStep; // 한 칸 이동량: 가로 (1/800, 0), 세로 (0, 1/450)
     float2 blurPadding; // 16바이트
 }
 
@@ -41,7 +41,7 @@ VSOut FullscreenVS(uint id : SV_VertexID)
 
 float4 BrightPassPS(VSOut input) : SV_TARGET
 {
-    // 1. HDR 원본 읽기. 출력(400×300)의 한 픽셀 가운데는 원본(800×600) 2×2 픽셀이 만나는 꼭짓점이라
+    // 1. HDR 원본 읽기. 출력(800×450)의 한 픽셀 가운데는 원본(1600×900) 2×2 픽셀이 만나는 꼭짓점이라
     //    linear 샘플러면 네 픽셀의 평균이 읽힌다 (줄이면서 동시에 평균)
     float3 color = sceneTexture.Sample(linearSampler, input.uv).rgb;
 
@@ -64,7 +64,7 @@ float4 GaussianBlurPS(VSOut input) : SV_TARGET
     [unroll]
     for (int i = -4; i <= 4; i++)
     {
-        // i칸 옆의 UV. texelStep이 (1/400, 0)이면 가로로, (0, 1/300)이면 세로로 이동한다
+        // i칸 옆의 UV. texelStep이 (1/800, 0)이면 가로로, (0, 1/450)이면 세로로 이동한다
         float2 uv = input.uv + texelStep * i;
   
         // 그 칸의 색 × 그 칸의 가중치 (왼쪽 i칸과 오른쪽 i칸은 같은 가중치라 abs)

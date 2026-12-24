@@ -486,7 +486,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
-	// ===== 물웅덩이 반사용 텍스처: HDR (800x600) =====
+	// ===== 물웅덩이 반사용 텍스처: HDR (1600x900) =====
 	m_ReflectionRT = new RenderTextureClass;
 	result = m_ReflectionRT->Initialize(m_Direct3D->GetDevice(), screenWidth, screenHeight, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
 	if (!result)
@@ -523,7 +523,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
-	// ===== 블룸용 텍스처: 전부 절반 크기 HDR (400x300) =====
+	// ===== 블룸용 텍스처: 전부 절반 크기 HDR (800x450) =====
 	// Bright: 밝은 부분만 추출한 결과
 	m_BrightRT = new RenderTextureClass;
 	result = m_BrightRT->Initialize(m_Direct3D->GetDevice(), screenWidth / 2, screenHeight / 2, SCREEN_DEPTH, SCREEN_NEAR, RenderTextureFormat::RT_FORMAT_HDR);
@@ -536,7 +536,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	// 다운체인: mip1 200x150 → mip2 100x75 → mip3 50x37 (mip0은 m_BrightRT)
 	for (int i = 0; i < kBloomMipCount; i++)
 	{
-		int mipW = (screenWidth / 2) >> (i + 1);   // 정수로 먼저 확정 (300>>3 = 37)
+		int mipW = (screenWidth / 2) >> (i + 1);   // 정수로 먼저 확정 (450>>3 = 56)
 		int mipH = (screenHeight / 2) >> (i + 1);
 
 		m_bloomMips[i] = new RenderTextureClass;
@@ -603,7 +603,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
-	// 블룸 텍스처 한 칸 = UV로 1/400, 1/300. 블러 패스에서 "한 칸 옆"을 읽을 때 쓴다
+	// 블룸 텍스처 한 칸 = UV로 1/800, 1/450. 블러 패스에서 "한 칸 옆"을 읽을 때 쓴다
 	m_bloomTexel = XMFLOAT2(1.0f / (screenWidth / 2), 1.0f / (screenHeight / 2));
 
 	// 가우시안 블러 셰이더 (Bloom.hlsl의 GaussianBlurPS)
@@ -1570,7 +1570,7 @@ bool ApplicationClass::Render()
 	if (m_bloomEnabled)   // 끄면 Bright + 블러 패스를 통째로 건너뛴다 → 끔/켬의 FPS 차이 = 블룸의 진짜 비용
 	{
 		// ===== 블룸 1: 밝은 부분 추출 (두 방식 공통) =====
-		// HDR 텍스처(800x600) -> Bright(400x300). 출력과 뷰포트가 400x300으로 바뀐다
+		// HDR 텍스처(1600x900) -> Bright(800x450). 출력과 뷰포트가 800x450으로 바뀐다
 		m_BrightRT->SetRenderTarget(m_Direct3D->GetDeviceContext());
 		result = m_BrightPassShader->Render(
 			m_Direct3D->GetDeviceContext(),
@@ -1580,7 +1580,7 @@ bool ApplicationClass::Render()
 		if (m_bloomUseChain)
 		{
 			// ===== 블룸 2-A: 다운샘플 체인 =====
-			// Bright(400x300) → mip[0](200x150) → mip[1](100x75) → mip[2](50x37)
+			// Bright(800x450) → mip[0](400x225) → mip[1](200x112) → ... → mip[4](25x14)
 			ID3D11ShaderResourceView* downSrc = m_BrightRT->GetShaderResourceView();
 			XMFLOAT2 downTexel = m_bloomTexel;
 			// 7번 키로 고른 다운샘플 셰이더 (둘 다 같은 클래스, 엔트리 이름만 다름)
@@ -1660,8 +1660,8 @@ bool ApplicationClass::Render()
 		m_exposure,
 		m_toneMapEnabled,
 		m_gammaEnabled,
-		m_SceneRT->GetShaderResourceView(), // t0: 장면 (800×600)
-		input, // t1: 블룸 결과 (400×300)
+		m_SceneRT->GetShaderResourceView(), // t0: 장면 (1600×900)
+		input, // t1: 블룸 결과 (800×450)
 		m_bloomEnabled ? (m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength) : 0.0f); // 블룸 세기: 끄면 0, 켜면 지금 모드의 세기); // t2: 블룸 강도. 블룸 끄면 0으로
 	if (!result)
 	{

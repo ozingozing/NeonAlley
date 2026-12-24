@@ -43,7 +43,9 @@ bool D3DClass::Initialize(int screenWidth, int screenHeight, bool vsync, HWND hw
 	IDXGIFactory* factory;
 	IDXGIAdapter* adapter;
 	IDXGIOutput* adapterOutput;
-	unsigned int numModes, i, numerator, denominator;
+	// 이 코드는 모니터가 지원하는 해상도 목록에서 똑같은 크기를 찾아 두 값을 채워.
+	// 1600×900이 목록에 없으면 빈 값을 그대로 쓰게 돼. 하얀 벽돌 버그와 같은 종류라서 미리 막아 두자.
+	unsigned int numModes, i, numerator = 0, denominator = 1;
 	unsigned long long stringLength;
 	DXGI_MODE_DESC* displayModeList;
 	DXGI_ADAPTER_DESC adapterDesc;

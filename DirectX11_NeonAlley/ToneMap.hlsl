@@ -30,9 +30,9 @@ VSOut FullscreenVS(uint id : SV_VertexID)
 
 float4 ToneMapPS(VSOut input) : SV_TARGET
 {
-    // 장면 (800×600 그대로)
+    // 장면 (1600×900 그대로)
     float3 scene = sceneTexture.Sample(pointSampler, input.uv).rgb;
-     // 블러 결과 (400×300을 linear로 늘려서)
+     // 블러 결과 (800×450을 linear로 늘려서)
     float3 bloom = bloomTexture.Sample(linearSampler, input.uv).rgb;
     // 톤맵 "전에" HDR끼리 더한다 → 톤맵 곡선이 장면과 블룸을 함께 부드럽게 누른다
     float3 hdr = (scene + bloom * bloomStrength) * exposure;

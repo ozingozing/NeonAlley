@@ -81,8 +81,8 @@ PixelInputType NeonVertexShader(VertexInputType input)
 ////////////////////////////////////////////////////////////////////////////////
 float4 NeonPixelShader(PixelInputType input) : SV_TARGET
 {
-    // 픽셀마다 다른 값 → 텍스처에서 읽는다. 흑백 그림이라 r만 쓴다
-    // 색이 아니라 "얼마나 빛나는지" 데이터라서 pow 2.2 디코드는 하지 않는다
+    // 픽셀마다 다른 값 → 텍스처에서 읽는다. 간판마다 여러 색이 있어서 rgb를 모두 쓴다
+    // 간판 그림은 처음부터 선형 값으로 만들어서 pow 2.2 디코드는 하지 않는다
     float3 mask = maskTexture.Sample(SampleType, input.tex).rgb;
     
     float T = exp(-length(input.worldPos - cameraPos) * fogDensity);

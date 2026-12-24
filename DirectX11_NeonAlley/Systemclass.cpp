@@ -1,4 +1,4 @@
-﻿////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
 // Filename: systemclass.cpp
 ////////////////////////////////////////////////////////////////////////////////
 #include "systemclass.h"
@@ -23,7 +23,7 @@ bool SystemClass::Initialize()
 	bool result;
 
 
-	// Initialize the width and height of the screen to zero before sending the variables into the function.
+	// 실제 크기는 InitializeWindows에서 정한다
 	screenWidth = 0;
 	screenHeight = 0;
 
@@ -198,9 +198,9 @@ void SystemClass::InitializeWindows(int& screenWidth, int& screenHeight)
 	}
 	else
 	{
-		// 창 모드인 경우 해상도를 800x600으로 설정하십시오.
-		screenWidth = 800;
-		screenHeight = 600;
+		// 창 모드인 경우 해상도를 1600x900으로 설정하십시오.
+		screenWidth = 1600;
+		screenHeight = 900;
 
 		// 창을 화면 중앙에 배치하세요.
 		posX = (GetSystemMetrics(SM_CXSCREEN) - screenWidth) / 2;

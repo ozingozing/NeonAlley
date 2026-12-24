@@ -58,7 +58,7 @@ private:
 	{
 		XMFLOAT3	ambientColor;   // 주변광 색상
 		int			lightCount;
-		PointLight	pointLights[MAX_LIGHTS]; // 최대 8개의 점광원
+		PointLight	pointLights[MAX_LIGHTS]; // 최대 16개의 점광원
 	};
 	static_assert(sizeof(LightBufferType) % 16 == 0, "상수 버퍼는 16바이트 배수여야 한다");
 
