@@ -518,7 +518,11 @@ bool ModelClass::LoadModel_fbx(char* filename)
 
 		aiString matName;
 		material->Get(AI_MATKEY_NAME, matName);
-		subMesh.emissive = (std::string(matName.C_Str()) == "glass_lit") ? 3.0f : 0.0f;   // 불 켜진 유리만 빛난다
+		// 스스로 빛나는 재질: 창문은 은은하게, 가로등은 번질 만큼 밝게
+		std::string materialName = matName.C_Str();
+		subMesh.emissive = 0.0f;
+		if (materialName == "glass_lit") subMesh.emissive = 3.0f;
+		if (materialName == "lamp_lit")  subMesh.emissive = 8.0f;
 
 		// 노멀맵: 색 텍스처와 이름이 짝이다 (..._diff_2k.jpg ↔ ..._nor_dx_2k.png)
 		subMesh.normalIndex = -1;

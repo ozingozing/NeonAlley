@@ -21,7 +21,7 @@ using namespace std;
 // Class name: TextureShaderClass
 ////////////////////////////////////////////////////////////////////////////////
 
-static const int MAX_LIGHTS = 16;
+static const int MAX_LIGHTS = 32;
 
 class TextureShaderClass
 {
@@ -58,7 +58,7 @@ private:
 	{
 		XMFLOAT3	ambientColor;   // 주변광 색상
 		int			lightCount;
-		PointLight	pointLights[MAX_LIGHTS]; // 최대 16개의 점광원
+		PointLight	pointLights[MAX_LIGHTS]; // 최대 32개의 점광원
 	};
 	static_assert(sizeof(LightBufferType) % 16 == 0, "상수 버퍼는 16바이트 배수여야 한다");
 

@@ -19,24 +19,25 @@ bool FogCardClass::Initialize(ID3D11Device* device, int count, unsigned int seed
 	std::mt19937 rng(seed);   // 시드 고정: 실행할 때마다 같은 자리 → 전/후 비교가 공정하다
 	std::uniform_real_distribution<float> rand01(0.0f, 1.0f);
 
-	// 골목 안쪽 범위 (m). 벽은 x = -3, 3
-	const float xMin = -2.2f, xMax = 2.2f;
-	const float yMin = 0.3f, yMax = 0.8f;
-	const float zMin = -11.0f, zMax = 11.0f;
+	// 큰길 범위 (m). 인도와 차도는 z = 12 ~ 26, 길은 x 방향으로 뻗는다
+	const float xMin = -24.0f, xMax = 24.0f;
+	const float yMin = 0.3f, yMax = 2.0f;
+	const float zMin = 14.0f, zMax = 24.0f;
 
 	for (int i = 0; i < count; i++)
 	{
 		InstanceType card;
 
-		// z는 골목을 count칸으로 나눠 칸마다 한 장씩 → 한곳에 몰리거나 텅 비지 않는다
-		float z01 = (i + rand01(rng)) / count;
+		// x는 길을 count칸으로 나눠 칸마다 한 장씩 → 한곳에 몰리거나 텅 비지 않는다
+		float x01 = (i + rand01(rng)) / count;
 
-		card.position.x = xMin + (xMax - xMin) * rand01(rng);
-		card.position.y = yMin + (yMax - yMin) * rand01(rng);
-		card.position.z = zMin + (zMax - zMin) * z01;
+		card.position.x = xMin + (xMax - xMin) * x01;
+		float height01 = rand01(rng);
+		card.position.y = yMin + (yMax - yMin) * height01 * height01;   // 제곱: 아래쪽에 더 많이 모인다
+		card.position.z = zMin + (zMax - zMin) * rand01(rng);
 		card.seed = rand01(rng) * 100.0f;
-		card.halfSize.x = 1.4f + 0.8f * rand01(rng);   // 반폭 1.4 ~ 2.2 m
-		card.halfSize.y = 0.8f + 0.5f * rand01(rng);   // 반높이 0.8 ~ 1.3 m
+		card.halfSize.x = 4.0f + 2.0f * rand01(rng);   // 반폭 4 ~ 6 m: 옆 카드와 겹쳐서 빈틈이 없게
+		card.halfSize.y = 1.8f + 1.0f * rand01(rng);   // 반높이 1.8 ~ 2.8 m
 
 		m_instances.push_back(card);
 	}

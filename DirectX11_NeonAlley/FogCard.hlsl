@@ -1,5 +1,5 @@
 // 공용 조명 (PS b2). TextureShaderClass::SetLights가 프레임마다 한 번 꽂는다. 여기서는 읽기만 한다
-#define MAX_LIGHTS 16
+#define MAX_LIGHTS 32
 
 struct PointLight
 {
@@ -63,7 +63,7 @@ struct PixelInputType
 
 Texture2D<float> depthTexture : register(t0); // 장면 깊이 (C-1의 깊이 SRV)
 
-static const float NOISE_SCALE = 2.5f; // 1 m 안에 들어가는 칸 수 (클수록 덩어리가 작다)
+static const float NOISE_SCALE = 1.2f; // 1 m 안에 들어가는 칸 수 (클수록 덩어리가 작다)
 static const float2 NOISE_WIND = float2(0.15f, 0.05f); // 1초에 무늬를 미는 양 (칸)
 static const float FOG_BASE = 0.3f; // 네온 빛이 없을 때 카드 색을 얼마나 남길까
 static const float FOG_SCATTER = 0.4f; // 네온 빛을 얼마나 받을까
@@ -168,11 +168,19 @@ float4 FogCardPixelShader(PixelInputType input) : SV_TARGET
     float sceneZ = nearZ * farZ / (farZ - depth * (farZ - nearZ)); // 깊이 값 → 미터
     float fade = saturate((sceneZ - input.viewZ) / fadeDistance); // 닿으면 0, fadeDistance 이상 떨어지면 1
     a *= fade;
+    // 카메라 바로 앞의 카드는 투명하게: 0.5 m에서 0, 2.5 m부터 원래 진하기
+    a *= saturate((input.viewZ - 0.5f) / 2.0f);
+    // 카드 모서리나 벽에 닿은 곳처럼 이미 투명하면 노이즈도 계산하지 않는다
+    if (a < 0.002f)
+        return float4(0.0f, 0.0f, 0.0f, 0.0f);
     
-      // 노이즈 (C-2b-1): 구름 무늬를 곱해서 덩어리로 만들기
+    // 노이즈 (C-2b-1): 구름 무늬를 곱해서 덩어리로 만들기
     float2 seedOffset = input.seed * float2(1.0f, 1.7f); // 카드마다 무늬의 다른 자리를 읽는다
     float noise = Fbm(input.meters * NOISE_SCALE + time * NOISE_WIND + seedOffset);
     a *= smoothstep(0.3f, 0.7f, noise); // 0.3 이하는 구멍, 0.7 이상은 꽉 참
+    // 거의 투명한 픽셀은 여기서 끝: 아래 조명 27개 계산을 건너뛴다
+    if (a < 0.002f)
+        return float4(0.0f, 0.0f, 0.0f, 0.0f);
     
     // 네온 색 물들이기 (C-4): 어두운 기본색 + 이 자리에 닿는 네온 빛
     float3 color = cardColor * FOG_BASE + FogLight(input.worldPos) * FOG_SCATTER;

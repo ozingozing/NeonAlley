@@ -5,12 +5,17 @@
 
 static const ApplicationClass::CamKey kCamPath[] =
 {
-	{  0.0f, XMFLOAT3(0.0f, 1.7f, -15.0f),  0.0f, 0.0f },   // K0 시작
-	{  4.0f, XMFLOAT3(0.0f, 1.7f,  -10.0f), 10.0f, 0.0f },   // K1 BAR 쪽으로 고개 (z −7에서 정면은 23.6°)
-	{  8.0f, XMFLOAT3(0.0f, 1.7f,  -5.0f),  -5.0f, 0.0f },   // K2 지나가며 다시 앞으로
-	{ 12.0f, XMFLOAT3(0.0f, 1.7f,   0.0f),  0.0f, 0.0f },   // K4
-	{ 16.0f, XMFLOAT3(0.0f, 1.7f,   5.0f),  0.0f, 0.0f },   // K5
-	{ 20.0f, XMFLOAT3(0.0f, 1.7f,   10.0f),  0.0f, 0.0f },   // K6
+	//  시간      위치(x, y, z)                    좌우     위아래(-가 위)
+	{  0.0f, XMFLOAT3(0.0f, 1.7f, -15.0f),    0.0f,  0.0f },   // 골목 입구
+	{  5.0f, XMFLOAT3(0.0f, 1.7f,  -9.0f),    8.0f,  0.0f },   // 오른쪽 가게 쪽으로 고개
+	{ 10.0f, XMFLOAT3(0.0f, 1.7f,  -2.0f),   -6.0f,  0.0f },   // 왼쪽 간판 쪽으로 고개
+	{ 15.0f, XMFLOAT3(0.0f, 1.7f,   5.0f),    0.0f, -4.0f },   // 골목 끝 큰 간판을 살짝 올려다봄
+	{ 20.0f, XMFLOAT3(0.0f, 1.7f,  12.0f),    0.0f,  0.0f },   // 골목을 빠져나옴
+	{ 23.5f, XMFLOAT3(2.5f, 1.7f,  16.8f),   55.0f,  0.0f },   // 차도로 내려서며 오른쪽으로
+	{ 27.0f, XMFLOAT3(7.5f, 1.7f,  17.6f),   75.0f,  0.0f },   // 오른쪽 길을 따라 걷기
+	{ 30.5f, XMFLOAT3(9.5f, 1.7f,  20.2f),    0.0f, -6.0f },   // 돌면서 길 건너 건물 올려다보기
+	{ 34.0f, XMFLOAT3(6.5f, 1.7f,  21.6f),  -70.0f,  0.0f },   // 반대편으로 되돌아 걷기
+	{ 38.0f, XMFLOAT3(1.0f, 1.7f,  21.4f), -110.0f,  0.0f },   // 왼쪽 길을 보며 횡단보도로
 };
 static const int kCamKeyCount = sizeof(kCamPath) / sizeof(kCamPath[0]);
 
@@ -93,27 +98,52 @@ ApplicationClass::~ApplicationClass()
 
 void ApplicationClass::SampleCamPath(float t, XMFLOAT3& pos, float& yaw, float& pitch)
 {
-	for (int i = 0; i + 1 < kCamKeyCount; i++)
-	{
-		if (kCamPath[i].t <= t &&
-			kCamPath[i + 1].t > t)
+	const int last = kCamKeyCount - 1;
+
+	// 키 하나를 지나는 순간의 속도 = (다음 키 - 이전 키) / 걸린 시간
+	// 처음과 마지막 키는 0 → 스르륵 출발하고 스르륵 멈춘다
+	auto slope = [last](int k, float prev, float next)
 		{
-			float s = (t - kCamPath[i].t) / (kCamPath[i + 1].t - kCamPath[i].t);
+			if (k == 0 || k == last) return 0.0f;
+			return (next - prev) / (kCamPath[k + 1].t - kCamPath[k - 1].t);
+		};
 
-			CamKey a = kCamPath[i];
-			CamKey b = kCamPath[i + 1];
+	for (int i = 0; i < last; i++)
+	{
+		if (kCamPath[i].t <= t && kCamPath[i + 1].t > t)
+		{
+			float length = kCamPath[i + 1].t - kCamPath[i].t;   // 이 구간의 길이(초)
+			float s = (t - kCamPath[i].t) / length;             // 구간 안에서 0~1
 
-			XMStoreFloat3(&pos, XMVectorLerp(XMLoadFloat3(&a.pos), XMLoadFloat3(&b.pos), s));
-			yaw = a.yaw + (b.yaw - a.yaw) * s;
-			pitch = a.pitch + (b.pitch - a.pitch) * s;
+			// a → b를 잇는 부드러운 곡선 (에르미트 곡선)
+			// v0, v1 = a와 b를 지날 때의 속도
+			auto curve = [s, length](float a, float v0, float b, float v1)
+				{
+					float s2 = s * s;
+					float s3 = s2 * s;
+					return (2.0f * s3 - 3.0f * s2 + 1.0f) * a
+						+ (s3 - 2.0f * s2 + s) * length * v0
+						+ (-2.0f * s3 + 3.0f * s2) * b
+						+ (s3 - s2) * length * v1;
+				};
 
+			const CamKey& a = kCamPath[i];
+			const CamKey& b = kCamPath[i + 1];
+			const CamKey& before = kCamPath[(i > 0) ? i - 1 : 0];            // a의 앞 키
+			const CamKey& after = kCamPath[(i + 2 <= last) ? i + 2 : last];  // b의 뒤 키
+
+			pos.x = curve(a.pos.x, slope(i, before.pos.x, b.pos.x), b.pos.x, slope(i + 1, a.pos.x, after.pos.x));
+			pos.y = curve(a.pos.y, slope(i, before.pos.y, b.pos.y), b.pos.y, slope(i + 1, a.pos.y, after.pos.y));
+			pos.z = curve(a.pos.z, slope(i, before.pos.z, b.pos.z), b.pos.z, slope(i + 1, a.pos.z, after.pos.z));
+			yaw = curve(a.yaw, slope(i, before.yaw, b.yaw), b.yaw, slope(i + 1, a.yaw, after.yaw));
+			pitch = curve(a.pitch, slope(i, before.pitch, b.pitch), b.pitch, slope(i + 1, a.pitch, after.pitch));
 			return;
 		}
 	}
 
 	// 여기까지 왔으면 t가 마지막 키 이후 → 마지막 키 값 그대로
-	const CamKey& last = kCamPath[kCamKeyCount - 1];
-	pos = last.pos; yaw = last.yaw; pitch = last.pitch;
+	const CamKey& end = kCamPath[last];
+	pos = end.pos; yaw = end.yaw; pitch = end.pitch;
 }
 
 // The model initialization now takes
@@ -342,6 +372,8 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		"Barrel_01/barrel_grey.obj",
 		"exterior_aircon_unit/aircon.obj",
 		"exterior_aircon_unit/aircon_rusted.obj",
+		"street_lamp_01/street_lamp.obj",
+		"buildings/street.obj",
 	};
 	for (int i = 0; i < PROP_COUNT; i++)
 	{
@@ -365,10 +397,10 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-6.5f,  6.0f, -9.0f), XMFLOAT3(3.0f,  6.0f, 3.0f), 0.0f, XMFLOAT2(3.0f,  6.0f) });	// A
 	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-6.5f,  9.0f, -3.0f), XMFLOAT3(3.0f,  9.0f, 3.0f), 0.0f, XMFLOAT2(3.0f,  9.0f) });	// B
 	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-6.5f,  4.5f,  3.0f), XMFLOAT3(3.0f,  4.5f, 3.0f), 0.0f, XMFLOAT2(3.0f,  4.5f) });	// C
-	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-6.5f,  7.5f,  9.0f), XMFLOAT3(3.0f,  7.5f, 3.0f), 0.0f, XMFLOAT2(3.0f,  7.5f) });	// D
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-6.5f,  7.5f,  8.75f), XMFLOAT3(3.0f,  7.5f, 2.75f), 0.0f, XMFLOAT2(3.0f,  7.5f) });	// D
 	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(6.5f,  7.5f, -7.5f), XMFLOAT3(3.0f,  7.5f, 4.5f), 0.0f, XMFLOAT2(4.5f,  7.5f) });	// E
 	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(6.5f,  4.5f,  0.0f), XMFLOAT3(3.0f,  4.5f, 3.0f), 0.0f, XMFLOAT2(3.0f,  4.5f) });	// F
-	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(6.5f, 10.5f,  7.5f), XMFLOAT3(3.0f, 10.5f, 4.5f), 0.0f, XMFLOAT2(4.5f, 10.5f) });	// G
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(6.5f, 10.5f,  7.25f), XMFLOAT3(3.0f, 10.5f, 4.25f), 0.0f, XMFLOAT2(4.5f, 10.5f) });	// G
 
 	// 건물 앞면: 원점이 "벽면 · 바닥 · 가운데"라서 벽이 설 자리에 그대로 놓는다
 	const XMFLOAT3 buildingPos[kBuildingCount] =
@@ -386,12 +418,76 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		m_sceneObjects.push_back({ m_Buildings[i], buildingPos[i], XMFLOAT3(1.0f, 1.0f, 1.0f), 0.0f, XMFLOAT2(1.0f, 1.0f) });
 	}
 
-	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-19.5f, 7.0f,    7.0f),  XMFLOAT3(10.5f, 7.0f,  5.0f),  0.0f, XMFLOAT2(10.5f, 7.0f) });	// 큰길 이쪽 왼쪽
-	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(19.5f, 8.0f,    7.5f),  XMFLOAT3(10.5f, 8.0f,  4.5f),  0.0f, XMFLOAT2(10.5f, 8.0f) });	// 큰길 이쪽 오른쪽
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-19.5f, 7.5f,    6.5f),  XMFLOAT3(10.5f, 7.5f,  5.0f),  0.0f, XMFLOAT2(10.5f, 7.5f) });	// 큰길 이쪽 왼쪽
+	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(19.5f, 8.0f,    7.0f),  XMFLOAT3(10.5f, 8.0f,  4.5f),  0.0f, XMFLOAT2(10.5f, 8.0f) });	// 큰길 이쪽 오른쪽
 
-	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-20.0f, 7.0f,   25.0f),  XMFLOAT3(10.0f, 7.0f,  3.0f),  0.0f, XMFLOAT2(10.0f, 7.0f) });	// 맞은편
-	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(-1.0f, 9.0f,   25.0f),  XMFLOAT3(9.0f,  9.0f,  3.0f),  0.0f, XMFLOAT2(9.0f,  9.0f) });
-	m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(19.0f, 6.0f,   25.0f),  XMFLOAT3(11.0f, 6.0f,  3.0f),  0.0f, XMFLOAT2(11.0f, 6.0f) });
+	// 길 건너 건물: 골목의 건물 앞면(0=A ~ 6=G)을 돌려서 다시 쓴다. 벽면은 z = 26
+	struct StreetBuilding { int index; float x, halfW, halfH; };
+	const StreetBuilding street[] =
+	{
+		{ 5, -19.5f, 3.0f,  4.5f },	// F
+		{ 0, -13.5f, 3.0f,  6.0f },	// A
+		{ 1,  -7.5f, 3.0f,  9.0f },	// B
+		{ 6,   0.0f, 4.5f, 10.5f },	// G: 골목 정면
+		{ 3,   7.5f, 3.0f,  7.5f },	// D
+		{ 4,  15.0f, 4.5f,  7.5f },	// E
+		{ 2,  22.5f, 3.0f,  4.5f },	// C
+		{ 0,  28.5f, 3.0f,  6.0f },	// A
+		{ 3, -25.5f, 3.0f,  7.5f },	// D
+	};
+	for (const StreetBuilding& b : street)
+	{
+		// A~D는 앞면이 +x, E~G는 -x를 본다. 둘 다 골목 쪽(-z)을 보게 돌린다
+		float rotationY = (b.index < 4) ? 90.0f : -90.0f;
+		m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(b.x, b.halfH, 29.5f), XMFLOAT3(b.halfW, b.halfH, 3.0f), 0.0f, XMFLOAT2(b.halfW, b.halfH) });
+		m_sceneObjects.push_back({ m_Buildings[b.index], XMFLOAT3(b.x, 0.0f, 26.0f), XMFLOAT3(1.0f, 1.0f, 1.0f), rotationY, XMFLOAT2(1.0f, 1.0f) });
+	}
+
+	// 골목 쪽 건물: 벽면 z = 12. 길 건너와 반대로 큰길(+z)을 보게 돌린다
+	struct NearBuilding { int index; float x; };
+	const NearBuilding nearSide[] =
+	{
+		{ 3, -27.0f },	// D
+		{ 0, -21.0f },	// A
+		{ 4, -13.5f },	// E
+		{ 3,  -6.0f },	// D: 골목 왼쪽 모서리
+		{ 4,   7.5f },	// E: 골목 오른쪽 모서리
+		{ 3,  15.0f },	// D
+		{ 0,  21.0f },	// A
+		{ 3,  27.0f },	// D
+	};
+	for (const NearBuilding& b : nearSide)
+	{
+		float rotationY = (b.index < 4) ? -90.0f : 90.0f;
+		m_sceneObjects.push_back({ m_Buildings[b.index], XMFLOAT3(b.x, 0.0f, 12.0f), XMFLOAT3(1.0f, 1.0f, 1.0f), rotationY, XMFLOAT2(1.0f, 1.0f) });
+	}
+
+	// 큰길 양 끝을 막는 건물: 벽면 x = -30, 30. 앞면이 원래 길 쪽을 보고 있어서 안 돌린다
+	struct EndBuilding { int index; float x, z, halfW, halfH; };
+	const EndBuilding ends[] =
+	{
+		{ 1, -30.0f, 15.0f, 3.0f,  9.0f },	// B
+		{ 3, -30.0f, 21.0f, 3.0f,  7.5f },	// D
+		{ 0, -30.0f, 27.0f, 3.0f,  6.0f },	// A
+		{ 6,  30.0f, 15.5f, 4.5f, 10.5f },	// G: z 11 ~ 20
+		{ 5,  30.0f, 23.0f, 3.0f,  4.5f },	// F: z 20 ~ 26 (26부터는 길 건너 건물)
+	};
+	for (const EndBuilding& b : ends)
+	{
+		float bodyX = (b.x > 0.0f) ? b.x + 3.5f : b.x - 3.5f;   // 몸통은 벽보다 0.5 m 뒤
+		m_sceneObjects.push_back({ m_BrickCube, XMFLOAT3(bodyX, b.halfH, b.z), XMFLOAT3(3.0f, b.halfH, b.halfW), 0.0f, XMFLOAT2(b.halfW, b.halfH) });
+		m_sceneObjects.push_back({ m_Buildings[b.index], XMFLOAT3(b.x, 0.0f, b.z), XMFLOAT3(1.0f, 1.0f, 1.0f), 0.0f, XMFLOAT2(1.0f, 1.0f) });
+	}
+
+	// 큰길: 인도(양쪽 3 m, 높이 0.14 m)와 차선, 횡단보도. 차도 바닥은 기존 아스팔트 그대로
+	m_sceneObjects.push_back({ m_Props[PROP_STREET], XMFLOAT3(0.0f, 0.0f, 0.0f), XMFLOAT3(1.0f, 1.0f, 1.0f), 0.0f, XMFLOAT2(1.0f, 1.0f) });
+
+	// 가로등: 양쪽 인도의 차도 쪽 끝 (빛은 ApplicationClass.h의 kLights)
+	for (float x : { -20.0f, -12.0f, -4.5f, 4.5f, 12.0f, 20.0f })
+	{
+		m_sceneObjects.push_back({ m_Props[PROP_STREET_LAMP], XMFLOAT3(x, 0.14f, 14.4f), XMFLOAT3(1.25f, 1.25f, 1.25f), 0.0f, XMFLOAT2(1.0f, 1.0f) });
+		m_sceneObjects.push_back({ m_Props[PROP_STREET_LAMP], XMFLOAT3(x, 0.14f, 23.6f), XMFLOAT3(1.25f, 1.25f, 1.25f), 0.0f, XMFLOAT2(1.0f, 1.0f) });
+	}
 
 	// 쓰레기봉투 묶음: 크기와 각도를 조금씩 다르게
 	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(-2.5f,  0.0f, -9.3f),  XMFLOAT3(1.6f,  1.6f,  1.6f),   20.0f, XMFLOAT2(1.0f, 1.0f) });	// A: 문 옆
@@ -662,7 +758,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 	m_FogCard = new FogCardClass;
-	result = m_FogCard->Initialize(m_Direct3D->GetDevice(), 20, 2026);   // 20장, 시드 2026
+	result = m_FogCard->Initialize(m_Direct3D->GetDevice(), 60, 2026);   // 60장, 시드 2026
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the fog card object.", L"Error", MB_OK);
@@ -1478,33 +1574,37 @@ bool ApplicationClass::Render()
 	// 전체 화면 삼각형 패스들(블룸, 톤맵)은 가림 판단이 필요 없으므로 깊이 버퍼를 끕니다.
 	m_Direct3D->TurnZBufferOff();
 
-	// ===== 안개 카드 (C-2a): 한 장 =====
-	m_Direct3D->EnableAlphaBlending();      // 화면 = 카드색 × a + 뒤 색 × (1 − a)
-	m_Direct3D->TurnZBufferReadOnly();      // 벽에는 가려지고, 깊이는 안 쓴다
-	m_SceneRT->SetRenderTargetReadOnlyDepth(m_Direct3D->GetDeviceContext());   // 깊이를 셰이더에서 읽는 동안 출력 쪽은 읽기 전용으로
-
-	m_RainQuad->Render(m_Direct3D->GetDeviceContext());   // square.txt 사각형을 같이 쓴다
-
-	m_FogCard->Render(m_Direct3D->GetDeviceContext());    // 1번 슬롯: 카드마다 위치·seed·크기
-
-	result = m_FogCardShader->Render(m_Direct3D->GetDeviceContext(),
-		m_RainQuad->GetIndexCount(), m_FogCard->GetCount(),
-		viewMatrix, projectionMatrix,
-		m_camPos,
-		XMFLOAT3(0.30f, 0.36f, 0.48f),      // 카드 색
-		0.5f,                               // 가장 진한 곳의 불투명도
-		2.0f,                               // fadeDistance: 2 m 남았을 때부터 흐려진다
-		SCREEN_NEAR, SCREEN_DEPTH,			// near 0.3, far 1000
-		m_rippleTime,						// 프레임 흐른 초를 더하고 있어서 그대로 빌려씀
-		m_SceneRT->GetDepthSRV());          // 장면 깊이 (C-1)
-
-	// 성공하든 실패하든 상태는 되돌린다
-	m_Direct3D->TurnZBufferOff();
-	m_Direct3D->DisableAlphaBlending();
-	m_SceneRT->SetRenderTarget(m_Direct3D->GetDeviceContext());   // 원래 깊이 뷰로 되돌린다
-	if (!result)
+	const bool kUseFogCards = true;
+	if (kUseFogCards)
 	{
-		return false;
+		// ===== 안개 카드 (C-2a): 한 장 =====
+		m_Direct3D->EnableAlphaBlending();      // 화면 = 카드색 × a + 뒤 색 × (1 − a)
+		m_Direct3D->TurnZBufferReadOnly();      // 벽에는 가려지고, 깊이는 안 쓴다
+		m_SceneRT->SetRenderTargetReadOnlyDepth(m_Direct3D->GetDeviceContext());   // 깊이를 셰이더에서 읽는 동안 출력 쪽은 읽기 전용으로
+
+		m_RainQuad->Render(m_Direct3D->GetDeviceContext());   // square.txt 사각형을 같이 쓴다
+
+		m_FogCard->Render(m_Direct3D->GetDeviceContext());    // 1번 슬롯: 카드마다 위치·seed·크기
+
+		result = m_FogCardShader->Render(m_Direct3D->GetDeviceContext(),
+			m_RainQuad->GetIndexCount(), m_FogCard->GetCount(),
+			viewMatrix, projectionMatrix,
+			m_camPos,
+			XMFLOAT3(0.30f, 0.36f, 0.48f),      // 카드 색
+			0.18f,                              // 가장 진한 곳의 불투명도
+			2.0f,                               // fadeDistance: 2 m 남았을 때부터 흐려진다
+			SCREEN_NEAR, SCREEN_DEPTH,			// near 0.3, far 1000
+			m_rippleTime,						// 프레임 흐른 초를 더하고 있어서 그대로 빌려씀
+			m_SceneRT->GetDepthSRV());          // 장면 깊이 (C-1)
+
+		// 성공하든 실패하든 상태는 되돌린다
+		m_Direct3D->TurnZBufferOff();
+		m_Direct3D->DisableAlphaBlending();
+		m_SceneRT->SetRenderTarget(m_Direct3D->GetDeviceContext());   // 원래 깊이 뷰로 되돌린다
+		if (!result)
+		{
+			return false;
+		}
 	}
 
 	// ===== 비 그려보기 =====
