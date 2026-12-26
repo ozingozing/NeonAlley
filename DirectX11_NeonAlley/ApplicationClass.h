@@ -92,6 +92,7 @@ namespace
 	const XMFLOAT3 kViolet(0.6f, 0.2f, 1.0f);
 	const XMFLOAT3 kGreen(0.15f, 1.0f, 0.45f);
 	const XMFLOAT3 kLampWarm(1.0f, 0.55f, 0.22f);   // 가로등: 따뜻한 주황
+	const XMFLOAT3 kHeadLight(1.0f, 0.85f, 0.65f);  // 헤드라이트: 가로등보다 하얀 빛
 	const float kLampLight = 10.0f;                 // 가로등 밝기
 	const float kSignLight = 5.0f;   // 간판 빛 전체 밝기. 너무 밝으면 이것만 줄인다
 
@@ -125,6 +126,7 @@ namespace
 		{ XMFLOAT3(4.5f, 4.2f, 23.6f),		12.0f, kLampWarm,	kLampLight, XMFLOAT3(0.0f, 0.0f, 0.0f), 0.0f },
 		{ XMFLOAT3(12.0f, 4.2f, 23.6f),		12.0f, kLampWarm,	kLampLight, XMFLOAT3(0.0f, 0.0f, 0.0f), 0.0f },
 		{ XMFLOAT3(20.0f, 4.2f, 23.6f),		12.0f, kLampWarm,	kLampLight, XMFLOAT3(0.0f, 0.0f, 0.0f), 0.0f },
+		{ XMFLOAT3(-14.3f, 0.7f, 20.15f),	10.0f, kHeadLight,	6.0f, XMFLOAT3(0.0f, 0.0f, 0.6f), 0.0f },   // 빨간 차 헤드라이트: 차를 옮기면 같이 옮기기
 	};
 	const int kLightCount = sizeof(kLights) / sizeof(kLights[0]);   // 줄을 추가하면 개수가 자동으로 맞는다
 }
@@ -215,7 +217,20 @@ private:
 	ModelClass* m_FloorCube;   // 아스팔트를 입힌 바닥
 	static const int kBuildingCount = 7;
 	ModelClass* m_Buildings[kBuildingCount];   // 건물 앞면 A~G
-	enum PropType { PROP_TRASHBAG, PROP_BARREL_GREEN, PROP_BARREL_GREY, PROP_AIRCON, PROP_AIRCON_RUSTED, PROP_STREET_LAMP, PROP_STREET, PROP_COUNT};
+	enum PropType
+	{
+		PROP_TRASHBAG,
+		PROP_BARREL_GREEN,
+		PROP_BARREL_GREY,
+		PROP_AIRCON,
+		PROP_AIRCON_RUSTED,
+		PROP_STREET_LAMP,
+		PROP_STREET,
+		PROP_DUMPSTER,
+		PROP_CAR_RED,
+		PROP_CAR_CADILLAC,
+		PROP_COUNT
+	};
 	ModelClass* m_Props[PROP_COUNT];
 	std::vector<SceneObject> m_sceneObjects;   // 골목에 놓을 물체 목록
 	TextureClass* m_flatNormal;            // 평평한 노멀 (1x1 연보라). 노멀맵이 없거나 껐을 때 쓴다

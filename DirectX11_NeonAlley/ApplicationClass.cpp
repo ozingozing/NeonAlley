@@ -14,8 +14,10 @@ static const ApplicationClass::CamKey kCamPath[] =
 	{ 23.5f, XMFLOAT3(2.5f, 1.7f,  16.8f),   55.0f,  0.0f },   // 차도로 내려서며 오른쪽으로
 	{ 27.0f, XMFLOAT3(7.5f, 1.7f,  17.6f),   75.0f,  0.0f },   // 오른쪽 길을 따라 걷기
 	{ 30.5f, XMFLOAT3(9.5f, 1.7f,  20.2f),    0.0f, -6.0f },   // 돌면서 길 건너 건물 올려다보기
-	{ 34.0f, XMFLOAT3(6.5f, 1.7f,  21.6f),  -70.0f,  0.0f },   // 반대편으로 되돌아 걷기
-	{ 38.0f, XMFLOAT3(1.0f, 1.7f,  21.4f), -110.0f,  0.0f },   // 왼쪽 길을 보며 횡단보도로
+	{ 34.0f, XMFLOAT3(6.5f, 1.5f,  21.6f),  -70.0f,  0.0f },   // 반대편으로 되돌아 걷기
+	{ 38.0f, XMFLOAT3(1.0f, 1.2f,  21.4f), -110.0f,  0.0f },   // 왼쪽 길을 보며 횡단보도로
+	{ 42.0f, XMFLOAT3(-3.8f, 1.4f,  18.0f),  -74.0f,  0.0f },   // 차를 보며 다가가기
+	{ 47.0f, XMFLOAT3(-7.6f, 1.35f, 16.3f),  -43.0f,  0.0f },   // 마지막 구도: 왼쪽에 차, 오른쪽에 벽과 가로등
 };
 static const int kCamKeyCount = sizeof(kCamPath) / sizeof(kCamPath[0]);
 
@@ -374,6 +376,9 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		"exterior_aircon_unit/aircon_rusted.obj",
 		"street_lamp_01/street_lamp.obj",
 		"buildings/street.obj",
+		"dumpster/dumpster.obj",
+		"cars/vaz2107.obj",
+		"cars/cadillac.obj",
 	};
 	for (int i = 0; i < PROP_COUNT; i++)
 	{
@@ -489,6 +494,14 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		m_sceneObjects.push_back({ m_Props[PROP_STREET_LAMP], XMFLOAT3(x, 0.14f, 23.6f), XMFLOAT3(1.25f, 1.25f, 1.25f), 0.0f, XMFLOAT2(1.0f, 1.0f) });
 	}
 
+	// 초록 쓰레기통: 길 건너 벽 앞, 문 왼쪽. 인도 높이가 0.14 m
+	m_sceneObjects.push_back({ m_Props[PROP_DUMPSTER], XMFLOAT3(6.6f,  0.14f, 25.15f), XMFLOAT3(1.0f, 1.0f, 1.0f),   4.0f, XMFLOAT2(1.0f, 1.0f) });
+	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(5.1f,  0.14f, 25.2f),  XMFLOAT3(1.6f, 1.6f, 1.6f),  40.0f, XMFLOAT2(1.0f, 1.0f) });	// 옆에 쌓인 봉투
+	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(4.75f, 0.14f, 24.7f),  XMFLOAT3(1.3f, 1.3f, 1.3f), 200.0f, XMFLOAT2(1.0f, 1.0f) });
+	
+	// 주차된 차: 골목 쪽 길가. 둘 다 앞이 카메라를 보게 세운다
+	m_sceneObjects.push_back({ m_Props[PROP_CAR_RED],      XMFLOAT3(-17.0f, 0.0f, 20.2f), XMFLOAT3(1.0f, 1.0f, 1.0f), -88.0f, XMFLOAT2(1.0f, 1.0f) });	// 빨간 차: 마지막 장면
+	m_sceneObjects.push_back({ m_Props[PROP_CAR_CADILLAC], XMFLOAT3(14.5f, 0.0f, 16.2f), XMFLOAT3(1.0f, 1.0f, 1.0f),  90.0f, XMFLOAT2(1.0f, 1.0f) });	// 캐딜락: 오른쪽 길
 	// 쓰레기봉투 묶음: 크기와 각도를 조금씩 다르게
 	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(-2.5f,  0.0f, -9.3f),  XMFLOAT3(1.6f,  1.6f,  1.6f),   20.0f, XMFLOAT2(1.0f, 1.0f) });	// A: 문 옆
 	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(-2.6f,  0.0f, -8.6f),  XMFLOAT3(1.35f, 1.35f, 1.35f), 130.0f, XMFLOAT2(1.0f, 1.0f) });
