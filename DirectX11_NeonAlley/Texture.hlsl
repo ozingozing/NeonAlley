@@ -116,9 +116,10 @@ float ContactShadow(float3 worldPos)
         float c = shadows[i].angleCos;
         
         float2 local = float2(d.x * c - d.y * s, d.x * s + d.y * c); // 2. 물건이 볼 때 (옆, 앞뒤)
-        float2 over = max(abs(local) - shadows[i].halfSize, 0.0f); // 3. 겉에서 벗어난 거리. 안쪽이면 0
+        float r = min(min(shadows[i].halfSize.x, shadows[i].halfSize.y), 0.3f); // 모서리를 둥글릴 반지름. 작은 물건은 원이 된다
+        float2 over = max(abs(local) - (shadows[i].halfSize - r), 0.0f); // 3. r만큼 줄인 네모에서 벗어난 거리
         
-        float dist = length(over); // 4. 두 거리를 하나로 (피타고라스)
+        float dist = max(length(over) - r, 0.0f); // 4. 두 거리를 하나로 (피타고라스), 줄였던 r만큼 다시 빼기
         float shadow = 1.0f - saturate(dist / shadows[i].fade); // 5. 폭으로 나누고 뒤집기
 
         darkest = max(darkest, shadow * shadow); // 제곱: 끝을 부드럽게
