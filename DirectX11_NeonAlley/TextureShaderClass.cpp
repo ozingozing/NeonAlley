@@ -13,6 +13,7 @@ TextureShaderClass::TextureShaderClass()
 	m_matrixBuffer = 0;
 	m_uvBuffer = 0;
 	m_lightBuffer = 0;
+	m_shadowBuffer = 0;
 	m_fogBuffer = 0;
 	// 새로운 샘플러 변수가 클래스 생성자에서 null로 설정됩니다.
 	m_sampleState = 0;
@@ -136,6 +137,36 @@ bool TextureShaderClass::SetLights(
 	device->Unmap(m_lightBuffer, 0);
 
 	device->PSSetConstantBuffers(2, 1, &m_lightBuffer);
+
+	return true;
+}
+
+bool TextureShaderClass::SetShadows(ID3D11DeviceContext* deviceContext, const ShadowBox* shadows, int count)
+{
+	D3D11_MAPPED_SUBRESOURCE mappedResource;
+
+	// 배열 밖에 쓰지 않도록 0 ~ MAX_SHADOWS 사이로 제한한다
+	if (count < 0) count = 0;
+	if (count > MAX_SHADOWS) count = MAX_SHADOWS;
+	if (count > 0 && shadows == nullptr) return false;
+
+	HRESULT result = deviceContext->Map(m_shadowBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResource);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	ShadowBufferType* dataPtr = (ShadowBufferType*)mappedResource.pData;
+	dataPtr->shadowCount = count;
+	dataPtr->padding = XMFLOAT3(0.0f, 0.0f, 0.0f);
+	for (int i = 0; i < count; i++)
+	{
+		dataPtr->shadows[i] = shadows[i];
+	}
+
+	deviceContext->Unmap(m_shadowBuffer, 0);
+
+	deviceContext->PSSetConstantBuffers(5, 1, &m_shadowBuffer);
 
 	return true;
 }
@@ -310,6 +341,15 @@ bool TextureShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd, WCHAR
 	}
 	m_lightBuffer->SetPrivateData(WKPDID_D3DDebugObjectName, sizeof("LightBuffer") - 1, "LightBuffer");
 
+	// 접촉 그림자 버퍼: 조명 버퍼와 설정이 같고 크기만 다르다
+	lightBufferDesc.ByteWidth = sizeof(ShadowBufferType);   // 16 + 32 x 32 = 1040바이트
+	result = device->CreateBuffer(&lightBufferDesc, NULL, &m_shadowBuffer);
+	if (FAILED(result))
+	{
+		return false;
+	}
+	m_shadowBuffer->SetPrivateData(WKPDID_D3DDebugObjectName, sizeof("ShadowBuffer") - 1, "ShadowBuffer");
+
 	fogBufferDesc.Usage = D3D11_USAGE_DYNAMIC;               // 매 프레임 CPU가 값을 바꾼다
 	fogBufferDesc.ByteWidth = sizeof(FogBufferType);          // 32바이트 = 16바이트 × 2줄 (16의 배수가 아니면 CreateBuffer가 실패한다)
 	fogBufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;    // 상수 버퍼로 쓴다
@@ -367,6 +407,12 @@ void TextureShaderClass::ShutdownShader()
 	{
 		m_fogBuffer->Release();
 		m_fogBuffer = 0;
+	}
+
+	if (m_shadowBuffer)
+	{
+		m_shadowBuffer->Release();
+		m_shadowBuffer = 0;
 	}
 
 	// 주변광 상수 버퍼를 해제합니다.

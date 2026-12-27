@@ -22,6 +22,7 @@ using namespace std;
 ////////////////////////////////////////////////////////////////////////////////
 
 static const int MAX_LIGHTS = 32;
+static const int MAX_SHADOWS = 32;   // Floor.hlsl, Texture.hlsl의 MAX_SHADOWS와 같아야 한다
 
 class TextureShaderClass
 {
@@ -36,6 +37,16 @@ public:
 
 		XMFLOAT3 halfExtent; // 중심에서 한쪽 끝까지의 벡터
 		float padding;       // 16바이트 정렬을 위한 패딩
+	};
+
+	// 접촉 그림자 하나 (물건을 위에서 본 네모). 16 x 2 = 32바이트
+	struct ShadowBox
+	{
+		XMFLOAT3 position;   // 물건이 바닥에 닿는 자리
+		float    fade;       // 그림자가 사라지는 폭 (m)
+		XMFLOAT2 halfSize;   // 절반 크기 (옆, 앞뒤)
+		float    angleSin;   // 물건 각도의 sin, cos. 픽셀마다 구하지 않게 미리 구해 둔다
+		float    angleCos;
 	};
 
 private:
@@ -61,6 +72,14 @@ private:
 		PointLight	pointLights[MAX_LIGHTS]; // 최대 32개의 점광원
 	};
 	static_assert(sizeof(LightBufferType) % 16 == 0, "상수 버퍼는 16바이트 배수여야 한다");
+
+	struct ShadowBufferType
+	{
+		int       shadowCount;
+		XMFLOAT3  padding;                 // 배열이 16바이트 자리에서 시작하게
+		ShadowBox shadows[MAX_SHADOWS];
+	};
+	static_assert(sizeof(ShadowBufferType) % 16 == 0, "상수 버퍼는 16바이트 배수여야 한다");
 
 	struct FogBufferType
 	{
@@ -91,6 +110,7 @@ public:
 		ID3D11ShaderResourceView* normalMap = nullptr);
 
 	bool SetLights(ID3D11DeviceContext*, XMFLOAT3 ambient, const PointLight* lights, int count);
+	bool SetShadows(ID3D11DeviceContext*, const ShadowBox* shadows, int count);
 private:
 	// 셰이더 파일을 초기화하는 함수
 	bool InitializeShader(ID3D11Device*, HWND, WCHAR*, WCHAR*);
@@ -117,6 +137,7 @@ private:
 	ID3D11Buffer* m_matrixBuffer;
 	ID3D11Buffer* m_uvBuffer;
 	ID3D11Buffer* m_lightBuffer;
+	ID3D11Buffer* m_shadowBuffer;
 	ID3D11Buffer* m_fogBuffer;
 
 	// 샘플러 상태 포인터를 위한 새로운 private 변수입니다.

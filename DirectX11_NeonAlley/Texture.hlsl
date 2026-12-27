@@ -6,6 +6,7 @@
 // 전역 변수 //
 /////////////
 #define MAX_LIGHTS 32
+#define MAX_SHADOWS 32 // TextureShaderClass.h와 같아야 한다
 static const float SPEC_POWER = 64.0f; // 클수록 좁고 또렷하게 (젖음), 작을수록 넓고 흐릿하게 (마름)
 static const float SPEC_STRENGTH = 3.0f; // 반짝임의 세기
 
@@ -28,6 +29,16 @@ SamplerState SampleType : register(s0);
 //////////////
 // 타입 정의 //
 //////////////
+
+// 접촉 그림자 하나 (물건을 위에서 본 네모). C++ ShadowBox와 같은 모양, 32바이트
+struct ShadowBox
+{
+    float3 position; // 물건이 바닥에 닿는 자리
+    float fade; // 그림자가 사라지는 폭 (m)
+    float2 halfSize; // 절반 크기 (옆, 앞뒤)
+    float angleSin; // 물건 각도의 sin, cos (C++에서 미리 구한다)
+    float angleCos;
+};
 
 // 정점 셰이더 입력 구조체
 struct VertexInputType
@@ -83,6 +94,37 @@ cbuffer FogBufferType : register(b3)
     float3 fogColor;
     float emissive; // 스스로 내는 빛의 세기 (0이면 보통 표면)
 };
+
+cbuffer ShadowBufferType : register(b5)
+{
+    int shadowCount;
+    float3 shadowPadding;
+    ShadowBox shadows[MAX_SHADOWS];
+};
+
+// 접촉 그림자: 바닥의 점이 물건에 가까울수록 1, 멀면 0. 여러 개가 겹치면 가장 진한 것을 쓴다
+float ContactShadow(float3 worldPos)
+{
+    float darkest = 0.0f;
+    for (int i = 0; i < min(shadowCount, MAX_SHADOWS); i++)
+    {
+        if (abs(worldPos.y - shadows[i].position.y) > 0.05f)
+            continue; // 물건이 놓인 바닥과 높이가 다르면 (차도와 인도) 건너뛴다
+
+        float2 d = worldPos.xz - shadows[i].position.xz; // 1. 물건 중심에서 점까지 (x, z)
+        float s = shadows[i].angleSin;
+        float c = shadows[i].angleCos;
+        
+        float2 local = float2(d.x * c - d.y * s, d.x * s + d.y * c); // 2. 물건이 볼 때 (옆, 앞뒤)
+        float2 over = max(abs(local) - shadows[i].halfSize, 0.0f); // 3. 겉에서 벗어난 거리. 안쪽이면 0
+        
+        float dist = length(over); // 4. 두 거리를 하나로 (피타고라스)
+        float shadow = 1.0f - saturate(dist / shadows[i].fade); // 5. 폭으로 나누고 뒤집기
+
+        darkest = max(darkest, shadow * shadow); // 제곱: 끝을 부드럽게
+    }
+    return darkest;
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // 정점 셰이더 (Vertex Shader)
@@ -181,6 +223,10 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     // 주변광과 점광원은 더해진다 (빛은 서로 더해짐). 표면 색에 곱한다
     textureColor.rgb *= lighting + emissive; // 받은 빛 + 스스로 내는 빛
     textureColor.rgb += specular * SPEC_STRENGTH; // 물에 튕긴 빛은 벽돌 색과 상관없이 그대로 더한다
+    
+    // 접촉 그림자: 위를 보는 면(인도, 도로의 선)에만. 벽과 차 옆면은 건너뛴다
+    if (input.normal.y > 0.9f)
+        textureColor.rgb *= 1.0f - ContactShadow(input.worldPos) * 0.95f;
     
     float d = length(input.worldPos - cameraPos);
     float f = exp(-d * fogDensity);

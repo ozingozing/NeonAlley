@@ -6,6 +6,7 @@
 // 전역 변수 //
 /////////////
 #define MAX_LIGHTS 32
+#define MAX_SHADOWS 32 // TextureShaderClass.h와 같아야 한다
 static const float SPEC_POWER = 64.0f; // 클수록 좁고 또렷하게 (젖음), 작을수록 넓고 흐릿하게 (마름)
 static const float SPEC_STRENGTH = 3.0f; // 반짝임의 세기
 
@@ -33,6 +34,16 @@ SamplerState ClampSampler : register(s1);
 // 타입 정의 //
 //////////////
 
+// 접촉 그림자 하나 (물건을 위에서 본 네모). C++ ShadowBox와 같은 모양, 32바이트
+struct ShadowBox
+{
+    float3 position; // 물건이 바닥에 닿는 자리
+    float fade; // 그림자가 사라지는 폭 (m)
+    float2 halfSize; // 절반 크기 (옆, 앞뒤)
+    float angleSin; // 물건 각도의 sin, cos (C++에서 미리 구한다)
+    float angleCos;
+};
+
 struct VertexInputType
 {
     float4 position : POSITION;
@@ -53,6 +64,7 @@ struct PixelInputType
     float4 reflectionPosition : TEXCOORD2;
     float2 maskUV : TEXCOORD3;
 };
+
 
 // UV 타일링 버퍼 (16바이트 정렬 패딩 포함)
 cbuffer UvBuffer : register(b1)
@@ -96,6 +108,13 @@ cbuffer FogBufferType : register(b4)
     float fogDensity;
     float3 fogColor;
     float fogPadding;
+};
+
+cbuffer ShadowBufferType : register(b5)
+{
+    int shadowCount;
+    float3 shadowPadding;
+    ShadowBox shadows[MAX_SHADOWS];
 };
 
 // 빗방울 고리 하나의 높이 (6주차)
@@ -155,6 +174,31 @@ float2 RainLayer(float2 meters, float cellSize, float2 seed)
     // 빗방울마다 30% 확률로 쉼: 해시가 0.3보다 작으면 0, 아니면 1
     float alive = step(0.3f, Hash21(cell + n * float2(0.29f, 0.87f)));
     return dir * (slope / 60.0f) * alive;
+}
+
+// 접촉 그림자: 바닥의 점이 물건에 가까울수록 1, 멀면 0. 여러 개가 겹치면 가장 진한 것을 쓴다
+float ContactShadow(float3 worldPos)
+{
+    float darkest = 0.0f;
+    for (int i = 0; i < min(shadowCount, MAX_SHADOWS); i++)
+    {
+        if (abs(worldPos.y - shadows[i].position.y) > 0.05f)
+            continue; // 물건이 놓인 바닥과 높이가 다르면 (차도와 인도) 건너뛴다
+
+        float2 d = worldPos.xz - shadows[i].position.xz; // 1. 물건 중심에서 점까지 (x, z)
+        float s = shadows[i].angleSin;
+        float c = shadows[i].angleCos;
+        
+        float2 local = float2(d.x * c - d.y * s, d.x * s + d.y * c); // 2. 물건이 볼 때 (옆, 앞뒤)
+        float r = min(min(shadows[i].halfSize.x, shadows[i].halfSize.y), 0.3f); // 모서리를 둥글릴 반지름. 작은 물건은 원이 된다
+        float2 over = max(abs(local) - (shadows[i].halfSize - r), 0.0f); // 3. r만큼 줄인 네모에서 벗어난 거리
+        
+        float dist = max(length(over) - r, 0.0f); // 4. 두 거리를 하나로 (피타고라스), 줄였던 r만큼 다시 빼기
+        float shadow = 1.0f - saturate(dist / shadows[i].fade); // 5. 폭으로 나누고 뒤집기
+
+        darkest = max(darkest, shadow * shadow); // 제곱: 끝을 부드럽게
+    }
+    return darkest;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -260,6 +304,9 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     float wet = puddleMask.Sample(ClampSampler, input.maskUV).r;
     textureColor.rgb *= lerp(1.0f, 0.4f, wet); // 물이 고인 아스팔트는 색이 어두워진다 (마른 곳 1배, 웅덩이 0.4배)
     textureColor.rgb += specular * SPEC_STRENGTH * (1.0f - wet); // 물에 튕긴 빛은 벽돌 색과 상관없이 그대로 더한다
+    // 접촉 그림자: 위를 보는 면(인도, 도로의 선)에만. 벽과 차 옆면은 건너뛴다
+    if (input.normal.y > 0.9f)
+        textureColor.rgb *= 1.0f - ContactShadow(input.worldPos) * 0.95f;
     
     // 바람 물결 (5주차): 같은 노멀맵을 크기·방향이 다른 두 장으로 읽어 평균 → 한쪽으로 흐르지 않고 제자리에서 일렁임
     // 반복돼야 하므로 Wrap 샘플러(SampleType, s0)

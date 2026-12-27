@@ -522,6 +522,39 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(-2.55f, 0.0f, 6.9f), XMFLOAT3(1.5f,  1.5f,  1.5f),   80.0f, XMFLOAT2(1.0f, 1.0f) });
 	m_sceneObjects.push_back({ m_Props[PROP_TRASHBAG], XMFLOAT3(-1.9f,  0.0f, 6.5f), XMFLOAT3(1.3f,  1.3f,  1.3f),  190.0f, XMFLOAT2(1.0f, 1.0f) });
 
+	// ===== 접촉 그림자: 위에서 놓은 소품의 자리와 각도를 그대로 가져온다 (소품을 옮기면 그림자도 따라간다) =====
+	struct PropShadow { float halfX, halfZ, fade; };   // 절반 크기(옆, 앞뒤), 사라지는 폭. 단위 m
+	const PropShadow propShadows[PROP_COUNT] =         // 순서는 PropType과 똑같아야 한다
+	{
+		{ 0.25f, 0.25f, 0.6f },   // 쓰레기봉투
+		{ 0.28f, 0.28f, 0.6f },   // 드럼통 초록 (반지름 0.28)
+		{ 0.28f, 0.28f, 0.6f },   // 드럼통 회색
+		{ 0.41f, 0.20f, 0.4f },   // 실외기
+		{ 0.41f, 0.20f, 0.4f },   // 실외기 (녹슨 것)
+		{ 0.12f, 0.12f, 0.3f },   // 가로등 발
+		{ 0.0f,  0.0f,  0.0f },   // 도로: 그림자 없음
+		{ 1.00f, 0.60f, 0.7f },   // 초록 쓰레기통
+		{ 0.89f, 2.08f, 1.0f },   // 빨간 차
+		{ 0.92f, 2.83f, 1.0f },   // 캐딜락
+	};
+	for (const SceneObject& object : m_sceneObjects)
+	{
+		if (object.position.y > 0.5f) continue;   // 벽에 매단 실외기는 바닥에 닿지 않는다
+
+		for (int i = 0; i < PROP_COUNT; i++)
+		{
+			if (object.model != m_Props[i] || propShadows[i].fade <= 0.0f) continue;
+
+			TextureShaderClass::ShadowBox shadow;
+			shadow.position = object.position;
+			shadow.fade = propShadows[i].fade;
+			shadow.halfSize = XMFLOAT2(propShadows[i].halfX * object.scale.x, propShadows[i].halfZ * object.scale.z);
+			shadow.angleSin = sinf(XMConvertToRadians(object.rotationY));
+			shadow.angleCos = cosf(XMConvertToRadians(object.rotationY));
+			m_shadows.push_back(shadow);
+		}
+	}
+
 	// 바닥은 벽돌타일을 깔자
 	const float wallTiling = 0.4f;
 	m_sceneObjects[0].uvTiling.x *= wallTiling;
@@ -1218,6 +1251,13 @@ bool ApplicationClass::Frame(InputClass* Input)
 
 	// 빛은 프레임마다 한 번만 보낸다 (#12). 반사 패스와 장면 패스가 같이 쓴다
 	result = m_TextureShader->SetLights(m_Direct3D->GetDeviceContext(), kAmbientNight, kLights, kLightCount);
+	if (!result)
+	{
+		return false;
+	}
+
+	// 접촉 그림자 목록도 한 번만 보낸다. 바닥(Floor)과 도로·인도(Texture)가 같이 읽는다
+	result = m_TextureShader->SetShadows(m_Direct3D->GetDeviceContext(), m_shadows.data(), (int)m_shadows.size());
 	if (!result)
 	{
 		return false;

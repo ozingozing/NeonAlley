@@ -233,6 +233,7 @@ private:
 	};
 	ModelClass* m_Props[PROP_COUNT];
 	std::vector<SceneObject> m_sceneObjects;   // 골목에 놓을 물체 목록
+	std::vector<TextureShaderClass::ShadowBox> m_shadows;
 	TextureClass* m_flatNormal;            // 평평한 노멀 (1x1 연보라). 노멀맵이 없거나 껐을 때 쓴다
 	bool m_normalMapEnabled = true;        // N 키로 켜고 끔
 	bool m_prevNormalKey = false;
