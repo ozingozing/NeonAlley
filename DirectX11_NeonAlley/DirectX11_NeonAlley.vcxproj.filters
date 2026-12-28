@@ -171,6 +171,9 @@
     <ClCompile Include="FogCardClass.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
+    <ClCompile Include="VolumetricFogShaderClass.cpp">
+      <Filter>소스 파일</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Systemclass.h">
@@ -326,6 +329,9 @@
     <ClInclude Include="FogCardClass.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
+    <ClInclude Include="VolumetricFogShaderClass.h">
+      <Filter>헤더 파일</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Color.hlsl">
@@ -398,6 +404,9 @@
       <Filter>HLSL</Filter>
     </FxCompile>
     <FxCompile Include="FogCard.hlsl">
+      <Filter>HLSL</Filter>
+    </FxCompile>
+    <FxCompile Include="VolumetricFog.hlsl">
       <Filter>HLSL</Filter>
     </FxCompile>
   </ItemGroup>

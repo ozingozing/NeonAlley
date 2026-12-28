@@ -76,6 +76,7 @@ ApplicationClass::ApplicationClass()
 
 	// 안개
 	m_FogCardShader = 0;
+	m_VolumetricFogShader = 0;
 	m_FogCard = 0;
 
 	// 텍스트 UI
@@ -803,11 +804,20 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		MessageBox(hwnd, L"Could not initialize the fog card shader object.", L"Error", MB_OK);
 		return false;
 	}
+
 	m_FogCard = new FogCardClass;
 	result = m_FogCard->Initialize(m_Direct3D->GetDevice(), 60, 2026);   // 60장, 시드 2026
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the fog card object.", L"Error", MB_OK);
+		return false;
+	}
+
+	m_VolumetricFogShader = new VolumetricFogShaderClass;
+	result = m_VolumetricFogShader->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the volumetric fog shader object.", L"Error", MB_OK);
 		return false;
 	}
 
@@ -842,6 +852,13 @@ void ApplicationClass::Shutdown()
 	}
 
 	// ============== 안개 ==============
+	if (m_VolumetricFogShader)
+	{
+		m_VolumetricFogShader->Shutdown();
+		delete m_VolumetricFogShader;
+		m_VolumetricFogShader = 0;
+	}
+
 	if (m_FogCard)
 	{
 		m_FogCard->Shutdown();
@@ -1221,13 +1238,21 @@ bool ApplicationClass::Frame(InputClass* Input)
 
 	if (m_fogTextDirty)
 	{
-		sprintf_s(m_fogText, "Fog %s D %.3f", (m_fogMode == FogMode::Distance) ? "A  " : "OFF", m_fogDensity);
+		const char* fogName = "OFF";
+		if (m_fogMode == FogMode::Distance)
+			fogName = "A  ";
+		else if (m_fogMode == FogMode::Volume)
+			fogName = "VOL";
+
+		sprintf_s(m_fogText, "Fog %s D %.3f", fogName, m_fogDensity);
 		result = m_FogText->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_fogText,
 			10, 100, 0.7f, 0.8f, 1.0f);
+		
 		if (!result)
 		{
 			return false;
 		}
+		
 		m_fogTextDirty = false;
 	}
 
@@ -1438,7 +1463,12 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	bool fogKey = Input->IsKeyDown(DIK_F);
 	if (fogKey && !m_prevFogKey)
 	{
-		m_fogMode = (m_fogMode == FogMode::Off) ? FogMode::Distance : FogMode::Off;
+		if (m_fogMode == FogMode::Off)
+			m_fogMode = FogMode::Distance;
+		else if (m_fogMode == FogMode::Distance)
+			m_fogMode = FogMode::Volume;
+		else
+			m_fogMode = FogMode::Off;
 		m_fogTextDirty = true;
 	}
 	m_prevFogKey = fogKey;
@@ -1511,8 +1541,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	}
 
 	// 5. 카메라에 적용
-	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
+	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
+	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
 	m_Camera->Render();
 }
 
@@ -1628,7 +1658,7 @@ bool ApplicationClass::Render()
 	m_Direct3D->TurnZBufferOff();
 
 	const bool kUseFogCards = true;
-	if (kUseFogCards)
+	if (kUseFogCards && m_fogMode != FogMode::Volume)
 	{
 		// ===== 안개 카드 (C-2a): 한 장 =====
 		m_Direct3D->EnableAlphaBlending();      // 화면 = 카드색 × a + 뒤 색 × (1 − a)
@@ -1660,6 +1690,29 @@ bool ApplicationClass::Render()
 		}
 	}
 
+	if (m_fogMode == FogMode::Volume)
+	{
+		// ===== 볼류메트릭 안개 (D-2): 픽셀마다 시선을 따라 걸으며 빛을 줍는다 =====
+		m_Direct3D->EnableAlphaBlending();      // 화면 = 안개 빛 + 뒤 색 × 남은 비율
+		m_SceneRT->SetRenderTargetReadOnlyDepth(m_Direct3D->GetDeviceContext());   // 깊이를 셰이더에서 읽는 동안 출력 쪽은 읽기 전용으로
+
+		result = m_VolumetricFogShader->Render(m_Direct3D->GetDeviceContext(),
+			viewMatrix, projectionMatrix, m_camPos,
+			m_fogColor, m_fogDensity,
+			0.4f,                               // scatter: 네온 빛을 얼마나 받을까 (안개 카드와 같은 값)
+			40.0f,                              // maxDistance: 앞으로 최대 40 m까지 걷는다
+			SCREEN_NEAR, SCREEN_DEPTH,          // near 0.3, far 1000
+			m_SceneRT->GetDepthSRV());          // 장면 깊이
+
+		// 성공하든 실패하든 상태는 되돌린다
+		m_Direct3D->DisableAlphaBlending();
+		m_SceneRT->SetRenderTarget(m_Direct3D->GetDeviceContext());   // 원래 깊이 뷰로 되돌린다
+		if (!result)
+		{
+			return false;
+		}
+	}
+
 	// ===== 비 그려보기 =====
 	m_Direct3D->EnableAdditiveBlending();
 	m_Direct3D->TurnZBufferReadOnly();
@@ -1677,7 +1730,8 @@ bool ApplicationClass::Render()
 			XMMatrixIdentity(), viewMatrix, projectionMatrix,
 			m_RainQuad->GetTexture(), XMFLOAT3(0.6f, 0.7f, 1.0f), 1.0f,
 			m_camPos, XMFLOAT2(0.002f, 0.3f),
-			m_Rain->GetFallOffset(), m_Rain->GetBoxSize(), GetDrawFogDensity());
+			m_Rain->GetFallOffset(), m_Rain->GetBoxSize(),
+			(m_fogMode == FogMode::Off) ? 0.0f : m_fogDensity);
 		if (!result)
 		{
 			m_Direct3D->TurnZBufferOff();          // 실패해도 상태는 되돌려 둔다 (블룸 3-A와 같은 방식)
