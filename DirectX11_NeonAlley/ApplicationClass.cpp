@@ -1343,7 +1343,8 @@ bool ApplicationClass::RenderReflectionToTexture()
 				sub.indexCount,
 				worldMatrix, reflectionViewMatrix, projectionMatrix,
 				m_sceneObjects[i].model->GetTexture(sub.textureIndex), m_sceneObjects[i].uvTiling,
-				XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), GetDrawFogDensity(), m_fogColor,
+				XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z),
+				(m_fogMode == FogMode::Off) ? 0.0f : m_fogDensity, m_fogColor,
 				sub.startIndex, sub.emissive, normalMap);
 			if (!result)
 			{
@@ -1371,7 +1372,8 @@ bool ApplicationClass::RenderReflectionToTexture()
 			worldMatrix, reflectionViewMatrix, projectionMatrix,
 			neon.mask,                 // 네온 모양 마스크 (Neon.hlsl t0 maskTexture)
 			neon.color, neon.intensity,
-			XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), m_fogColor, GetDrawFogDensity());
+			XMFLOAT3(m_camPos.x, -m_camPos.y, m_camPos.z), m_fogColor,
+			(m_fogMode == FogMode::Off) ? 0.0f : m_fogDensity);
 		if (!result)
 		{
 			return false;
@@ -1541,8 +1543,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	}
 
 	// 5. 카메라에 적용
-	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
+	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
+	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
 	m_Camera->Render();
 }
 

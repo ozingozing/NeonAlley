@@ -296,7 +296,7 @@ private:
 	VolumetricFogShaderClass* m_VolumetricFogShader;
 	FogCardClass* m_FogCard;
 	XMFLOAT3 m_fogColor = XMFLOAT3(0.02f, 0.025f, 0.04f);
-	float m_fogDensity = 0.075f;
+	float m_fogDensity = 0.050f;
 	enum class FogMode { Off, Distance, Volume };   // 안개 그리는 방식. 나중에 Card(C), Volume(D)를 추가
 	FogMode m_fogMode = FogMode::Distance;
 	bool    m_prevFogKey = false;           // F키 "누른 순간" 판단용

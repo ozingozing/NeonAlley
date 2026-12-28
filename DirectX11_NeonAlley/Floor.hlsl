@@ -327,10 +327,8 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
     //textureColor.rgb += reflection * reflWeight;
     
     float3 frontT = exp(-length(input.worldPos - cameraPos) * fogDensity);
-    textureColor.rgb = 
-        frontT * textureColor.rgb + 
-        reflWeight * reflection +
-        (1 - reflWeight) * (1 - frontT) * fogColor;
+    textureColor.rgb += reflection * reflWeight; // 바닥 색 + 비친 색
+    textureColor.rgb = frontT * textureColor.rgb + (1 - frontT) * fogColor; // 둘 다 바닥 → 눈 안개를 지난다
     
     
     return textureColor;

@@ -85,7 +85,11 @@ float4 NeonPixelShader(PixelInputType input) : SV_TARGET
     // 간판 그림은 처음부터 선형 값으로 만들어서 pow 2.2 디코드는 하지 않는다
     float3 mask = maskTexture.Sample(SampleType, input.tex).rgb;
     
-    float T = exp(-length(input.worldPos - cameraPos) * fogDensity);
+    float d = length(input.worldPos - cameraPos);
+    // 반사 화면을 그릴 때(눈이 바닥 아래)는 물건 → 바닥 구간의 안개만. 나머지 구간은 바닥을 그릴 때 더해진다
+    if (cameraPos.y < 0.0f)
+        d *= saturate(input.worldPos.y / (input.worldPos.y - cameraPos.y)); // p / (p + h)
+    float T = exp(-d * fogDensity);
     
     return float4(neonColor * intensity * mask * T, 1.0f);
 }

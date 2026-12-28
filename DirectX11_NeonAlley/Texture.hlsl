@@ -230,6 +230,9 @@ float4 TexturePixelShader(PixelInputType input) : SV_TARGET
         textureColor.rgb *= 1.0f - ContactShadow(input.worldPos) * 0.95f;
     
     float d = length(input.worldPos - cameraPos);
+    // 반사 화면을 그릴 때(눈이 바닥 아래)는 물건 → 바닥 구간의 안개만. 나머지 구간은 바닥을 그릴 때 더해진다
+    if (cameraPos.y < 0.0f)
+        d *= saturate(input.worldPos.y / (input.worldPos.y - cameraPos.y)); // p / (p + h)
     float f = exp(-d * fogDensity);
     textureColor.rgb = f * textureColor.rgb + (1 - f) * fogColor;
     
