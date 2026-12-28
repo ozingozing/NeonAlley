@@ -1701,7 +1701,7 @@ bool ApplicationClass::Render()
 		result = m_VolumetricFogShader->Render(m_Direct3D->GetDeviceContext(),
 			viewMatrix, projectionMatrix, m_camPos,
 			m_fogColor, m_fogDensity,
-			0.4f,                               // scatter: 네온 빛을 얼마나 받을까 (안개 카드와 같은 값)
+			0.25f,                               // scatter: 네온 빛을 얼마나 받을까 (0.4는 어두운 곳까지 뿌옇게 떠서 낮췄다)
 			40.0f,                              // maxDistance: 앞으로 최대 40 m까지 걷는다
 			SCREEN_NEAR, SCREEN_DEPTH,          // near 0.3, far 1000
 			m_SceneRT->GetDepthSRV());          // 장면 깊이
