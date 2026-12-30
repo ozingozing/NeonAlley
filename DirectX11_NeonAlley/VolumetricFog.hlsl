@@ -44,6 +44,7 @@ cbuffer LightBufferType : register(b2)
 };
 
 Texture2D<float> depthTexture : register(t0); // 장면 깊이
+Texture3D froxelTexture : register(t1); // 컴퓨트 셰이더가 채운 상자들
 
 struct VSOut
 {
@@ -101,6 +102,12 @@ float4 VolumetricFogPS(VSOut input) : SV_TARGET
     // 3. 벽까지 앞으로 몇 m지? 그만큼만 걷는다
     float depth = depthTexture.Load(int3(input.pos.xy, 0)); // 깊이 값 (0~1)
     float sceneZ = nearZ * farZ / (farZ - depth * (farZ - nearZ)); // 깊이 값 → 미터
+    
+    // [임시] 벽이 들어 있는 상자를 찾아서 그 색을 반투명하게 겹쳐 본다
+    float layer = sqrt(saturate(sceneZ / maxDistance)) * 64.0f; // 몇 m 앞 → 몇 번째 겹
+    int3 box = int3(input.uv * float2(160.0f, 88.0f), min(layer, 63.0f));
+    return float4(froxelTexture.Load(int4(box, 0)).rgb * 0.5f, 0.5f);
+    
     float stepZ = min(sceneZ, maxDistance) / STEP_COUNT; // 상자 하나에 앞으로 가는 거리
 
     // $T = e^{-\sigma d}$를 그대로 옮긴 거야.

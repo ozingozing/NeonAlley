@@ -43,6 +43,7 @@
 #include "FogCardShaderClass.h"
 #include "FogCardClass.h"
 #include "VolumetricFogShaderClass.h"
+#include "FroxelFogClass.h"
 
 /////////////
 // GLOBALS //
@@ -294,6 +295,7 @@ private:
 	/////// 안개 ///////
 	FogCardShaderClass* m_FogCardShader;
 	VolumetricFogShaderClass* m_VolumetricFogShader;
+	FroxelFogClass* m_FroxelFog;
 	FogCardClass* m_FogCard;
 	XMFLOAT3 m_fogColor = XMFLOAT3(0.02f, 0.025f, 0.04f);
 	float m_fogDensity = 0.050f;

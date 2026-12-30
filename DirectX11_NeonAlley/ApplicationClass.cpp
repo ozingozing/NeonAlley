@@ -75,6 +75,7 @@ ApplicationClass::ApplicationClass()
 	m_Rain = 0;
 
 	// 안개
+	m_FroxelFog = 0;
 	m_FogCardShader = 0;
 	m_VolumetricFogShader = 0;
 	m_FogCard = 0;
@@ -821,6 +822,14 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 		return false;
 	}
 
+	m_FroxelFog = new FroxelFogClass;
+	result = m_FroxelFog->Initialize(m_Direct3D->GetDevice(), hwnd);
+	if (!result)
+	{
+		MessageBox(hwnd, L"Could not initialize the froxel fog object.", L"Error", MB_OK);
+		return false;
+	}
+
 	// ============== 시간: 타이머, FPS (Frame 첫 경과 시간이 짧도록 맨 마지막에 시작) ==============
 	// Create and initialize the timer object.
 	m_Timer = new TimerClass;
@@ -852,6 +861,13 @@ void ApplicationClass::Shutdown()
 	}
 
 	// ============== 안개 ==============
+	if (m_FroxelFog)
+	{
+		m_FroxelFog->Shutdown();
+		delete m_FroxelFog;
+		m_FroxelFog = 0;
+	}
+
 	if (m_VolumetricFogShader)
 	{
 		m_VolumetricFogShader->Shutdown();
@@ -1694,6 +1710,15 @@ bool ApplicationClass::Render()
 
 	if (m_fogMode == FogMode::Volume)
 	{
+		// ===== 안개 상자 (D-3): 표를 채우고 픽셀 셰이더의 t1에 꽂는다 =====
+		result = m_FroxelFog->Compute(m_Direct3D->GetDeviceContext(), viewMatrix, projectionMatrix, m_camPos, 40.0f);
+		if (!result)
+		{
+			return false;
+		}
+		ID3D11ShaderResourceView* froxelSRV = m_FroxelFog->GetSRV();
+		m_Direct3D->GetDeviceContext()->PSSetShaderResources(1, 1, &froxelSRV);
+
 		// ===== 볼류메트릭 안개 (D-2): 픽셀마다 시선을 따라 걸으며 빛을 줍는다 =====
 		m_Direct3D->EnableAlphaBlending();      // 화면 = 안개 빛 + 뒤 색 × 남은 비율
 		m_SceneRT->SetRenderTargetReadOnlyDepth(m_Direct3D->GetDeviceContext());   // 깊이를 셰이더에서 읽는 동안 출력 쪽은 읽기 전용으로
@@ -1705,6 +1730,9 @@ bool ApplicationClass::Render()
 			40.0f,                              // maxDistance: 앞으로 최대 40 m까지 걷는다
 			SCREEN_NEAR, SCREEN_DEPTH,          // near 0.3, far 1000
 			m_SceneRT->GetDepthSRV());          // 장면 깊이
+
+		ID3D11ShaderResourceView* nullFroxelSRV = nullptr;
+		m_Direct3D->GetDeviceContext()->PSSetShaderResources(1, 1, &nullFroxelSRV);   // t1 비우기
 
 		// 성공하든 실패하든 상태는 되돌린다
 		m_Direct3D->DisableAlphaBlending();
