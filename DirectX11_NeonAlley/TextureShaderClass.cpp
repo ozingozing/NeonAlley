@@ -137,7 +137,7 @@ bool TextureShaderClass::SetLights(
 	device->Unmap(m_lightBuffer, 0);
 
 	device->PSSetConstantBuffers(2, 1, &m_lightBuffer);
-
+	device->CSSetConstantBuffers(2, 1, &m_lightBuffer);   // ← 추가: 안개 상자도 같은 조명을 읽는다
 	return true;
 }
 

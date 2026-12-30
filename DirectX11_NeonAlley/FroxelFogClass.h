@@ -30,9 +30,12 @@ class FroxelFogClass
 		float maxDistance;    // 가장 먼 겹까지의 거리 (m)
 
 		XMFLOAT3 camForward;  // 카메라의 앞
-		float padding0;
+		float scatter;        // 네온 빛을 얼마나 받을까
+
+		XMFLOAT3 fogColor;    // 네온 빛이 없는 곳의 안개 색
+		float density;        // 안개 짙기 σ
 	};
-	static_assert(sizeof(FroxelBufferType) == 64, "FroxelBufferType must be 64 bytes");
+	static_assert(sizeof(FroxelBufferType) == 80, "FroxelBufferType must be 80 bytes");
 
 public:
 	FroxelFogClass();
@@ -42,7 +45,7 @@ public:
 	bool Initialize(ID3D11Device*, HWND);
 	void Shutdown();
 	// 상자 채우기: 뷰, 투영, 카메라 위치, 가장 먼 거리
-	bool Compute(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMFLOAT3, float);
+	bool Compute(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMFLOAT3, float, XMFLOAT3, float, float);
 	ID3D11ShaderResourceView* GetSRV();            // 채운 상자들을 읽기용으로 꺼내기
 
 private:

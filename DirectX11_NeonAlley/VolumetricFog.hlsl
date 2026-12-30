@@ -106,7 +106,8 @@ float4 VolumetricFogPS(VSOut input) : SV_TARGET
     // [임시] 벽이 들어 있는 상자를 찾아서 그 색을 반투명하게 겹쳐 본다
     float layer = sqrt(saturate(sceneZ / maxDistance)) * 64.0f; // 몇 m 앞 → 몇 번째 겹
     int3 box = int3(input.uv * float2(160.0f, 88.0f), min(layer, 63.0f));
-    return float4(froxelTexture.Load(int4(box, 0)).rgb * 0.5f, 0.5f);
+    float4 fog = froxelTexture.Load(int4(box, 0));
+    return float4(fog.rgb / max(1.0f - fog.a, 0.0001f), 1.0f); // (1 − 통과 비율)로 다시 나누면 상자의 밝기
     
     float stepZ = min(sceneZ, maxDistance) / STEP_COUNT; // 상자 하나에 앞으로 가는 거리
 

@@ -61,7 +61,9 @@ void FroxelFogClass::Shutdown()
 }
 
 bool FroxelFogClass::Compute(ID3D11DeviceContext* deviceContext,
-	XMMATRIX viewMatrix, XMMATRIX projectionMatrix, XMFLOAT3 cameraPos, float maxDistance)
+	XMMATRIX viewMatrix, XMMATRIX projectionMatrix,
+	XMFLOAT3 cameraPos, float maxDistance,
+	XMFLOAT3 fogColor, float density, float scatter)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -87,7 +89,9 @@ bool FroxelFogClass::Compute(ID3D11DeviceContext* deviceContext,
 	dataPtr->camUp = XMFLOAT3(cameraToWorld._21, cameraToWorld._22, cameraToWorld._23);
 	dataPtr->maxDistance = maxDistance;
 	dataPtr->camForward = XMFLOAT3(cameraToWorld._31, cameraToWorld._32, cameraToWorld._33);
-	dataPtr->padding0 = 0.0f;
+	dataPtr->scatter = scatter;
+	dataPtr->fogColor = fogColor;
+	dataPtr->density = density;
 
 	deviceContext->Unmap(m_buffer, 0);
 

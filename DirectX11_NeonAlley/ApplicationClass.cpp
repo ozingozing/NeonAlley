@@ -1711,7 +1711,11 @@ bool ApplicationClass::Render()
 	if (m_fogMode == FogMode::Volume)
 	{
 		// ===== 안개 상자 (D-3): 표를 채우고 픽셀 셰이더의 t1에 꽂는다 =====
-		result = m_FroxelFog->Compute(m_Direct3D->GetDeviceContext(), viewMatrix, projectionMatrix, m_camPos, 40.0f);
+		result = m_FroxelFog->Compute(
+			m_Direct3D->GetDeviceContext(),
+			viewMatrix, projectionMatrix,
+			m_camPos, 40.0f,
+			m_fogColor, m_fogDensity, 0.25f);
 		if (!result)
 		{
 			return false;
