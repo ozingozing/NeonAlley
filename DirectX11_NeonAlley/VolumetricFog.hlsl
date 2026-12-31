@@ -46,6 +46,8 @@ cbuffer LightBufferType : register(b2)
 Texture2D<float> depthTexture : register(t0); // 장면 깊이
 Texture3D froxelTexture : register(t1); // 컴퓨트 셰이더가 채운 상자들
 
+SamplerState linearSampler : register(s0); // 이웃한 상자 사이를 이어서 읽는다
+
 struct VSOut
 {
     float4 pos : SV_POSITION;
@@ -102,13 +104,6 @@ float4 VolumetricFogPS(VSOut input) : SV_TARGET
     // 3. 벽까지 앞으로 몇 m지? 그만큼만 걷는다
     float depth = depthTexture.Load(int3(input.pos.xy, 0)); // 깊이 값 (0~1)
     float sceneZ = nearZ * farZ / (farZ - depth * (farZ - nearZ)); // 깊이 값 → 미터
-    
-    // [임시] 벽이 들어 있는 상자를 찾아서 그 색을 반투명하게 겹쳐 본다
-    float layer = sqrt(saturate(sceneZ / maxDistance)) * 64.0f; // 몇 m 앞 → 몇 번째 겹
-    int3 box = int3(input.uv * float2(160.0f, 88.0f), min(layer, 63.0f));
-    float4 fog = froxelTexture.Load(int4(box, 0));
-    return float4(fog.rgb, 1.0f - fog.a); // 화면 = 모은 안개 빛 + 뒤 색 × 남은 비율
-    
     float stepZ = min(sceneZ, maxDistance) / STEP_COUNT; // 상자 하나에 앞으로 가는 거리
 
     // $T = e^{-\sigma d}$를 그대로 옮긴 거야.
@@ -134,4 +129,20 @@ float4 VolumetricFogPS(VSOut input) : SV_TARGET
 
     // 블렌딩이 "fogSum + 뒤 색 × remain"을 해 준다 (1 − a = remain)
     return float4(fogSum, 1.0f - remain);
+}
+
+// D-3e: 걷지 않고, 다 더해 둔 상자를 한 번 읽는다
+float4 FroxelFogPS(VSOut input) : SV_TARGET
+{
+    // 1. 벽까지 앞으로 몇 m지?
+    float depth = depthTexture.Load(int3(input.pos.xy, 0)); // 깊이 값 (0~1)
+    float sceneZ = nearZ * farZ / (farZ - depth * (farZ - nearZ)); // 깊이 값 → 미터
+
+    // 2. 몇 m 앞 → 상자 묶음의 어디쯤 (0~1). 상자에는 뒷면까지의 합이 들어 있어서 반 칸 당긴다
+    float w = sqrt(saturate(sceneZ / maxDistance)) - 0.5f / 64.0f;
+
+    // 3. 가로, 세로, 깊이로 이웃한 상자 사이를 이어서 읽는다
+    float4 fog = froxelTexture.SampleLevel(linearSampler, float3(input.uv, w), 0);
+
+    return float4(fog.rgb, 1.0f - fog.a); // 화면 = 모은 안개 빛 + 뒤 색 × 남은 비율
 }

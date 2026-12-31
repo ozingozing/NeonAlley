@@ -1258,7 +1258,9 @@ bool ApplicationClass::Frame(InputClass* Input)
 		if (m_fogMode == FogMode::Distance)
 			fogName = "A  ";
 		else if (m_fogMode == FogMode::Volume)
-			fogName = "VOL";
+			fogName = "RAY";
+		else if (m_fogMode == FogMode::Froxel)
+			fogName = "BOX";
 
 		sprintf_s(m_fogText, "Fog %s D %.3f", fogName, m_fogDensity);
 		result = m_FogText->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_fogText,
@@ -1485,6 +1487,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 			m_fogMode = FogMode::Distance;
 		else if (m_fogMode == FogMode::Distance)
 			m_fogMode = FogMode::Volume;
+		else if (m_fogMode == FogMode::Volume)
+			m_fogMode = FogMode::Froxel;
 		else
 			m_fogMode = FogMode::Off;
 		m_fogTextDirty = true;
@@ -1559,8 +1563,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	}
 
 	// 5. 카메라에 적용
-	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
+	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
+	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
 	m_Camera->Render();
 }
 
@@ -1676,7 +1680,7 @@ bool ApplicationClass::Render()
 	m_Direct3D->TurnZBufferOff();
 
 	const bool kUseFogCards = true;
-	if (kUseFogCards && m_fogMode != FogMode::Volume)
+	if (kUseFogCards && m_fogMode != FogMode::Volume && m_fogMode != FogMode::Froxel)
 	{
 		// ===== 안개 카드 (C-2a): 한 장 =====
 		m_Direct3D->EnableAlphaBlending();      // 화면 = 카드색 × a + 뒤 색 × (1 − a)
@@ -1708,22 +1712,27 @@ bool ApplicationClass::Render()
 		}
 	}
 
-	if (m_fogMode == FogMode::Volume)
+	if (m_fogMode == FogMode::Volume || m_fogMode == FogMode::Froxel)
 	{
-		// ===== 안개 상자 (D-3): 표를 채우고 픽셀 셰이더의 t1에 꽂는다 =====
-		result = m_FroxelFog->Compute(
-			m_Direct3D->GetDeviceContext(),
-			viewMatrix, projectionMatrix,
-			m_camPos, 40.0f,
-			m_fogColor, m_fogDensity, 0.25f);
-		if (!result)
+		// ===== 안개 상자 (D-3): 컴퓨트 셰이더로 채운다. 레이 마칭 모드면 건너뛴다 =====
+		ID3D11ShaderResourceView* froxelSRV = nullptr;
+		if (m_fogMode == FogMode::Froxel)
 		{
-			return false;
+			result = m_FroxelFog->Compute(
+				m_Direct3D->GetDeviceContext(),
+				viewMatrix, projectionMatrix,
+				m_camPos, 40.0f,
+				m_fogColor, m_fogDensity, 0.25f);
+			if (!result)
+			{
+				return false;
+			}
+			froxelSRV = m_FroxelFog->GetSRV();
 		}
-		ID3D11ShaderResourceView* froxelSRV = m_FroxelFog->GetSRV();
-		m_Direct3D->GetDeviceContext()->PSSetShaderResources(1, 1, &froxelSRV);
 
-		// ===== 볼류메트릭 안개 (D-2): 픽셀마다 시선을 따라 걸으며 빛을 줍는다 =====
+		// ===== 볼류메트릭 안개: 레이 마칭(D-2) 또는 안개 상자 읽기(D-3) =====
+		m_Direct3D->GetDeviceContext()->PSSetShaderResources(1, 1, &froxelSRV);
+		// ===== 픽셀마다 시선을 따라 걸으며 빛을 줍는다 =====
 		m_Direct3D->EnableAlphaBlending();      // 화면 = 안개 빛 + 뒤 색 × 남은 비율
 		m_SceneRT->SetRenderTargetReadOnlyDepth(m_Direct3D->GetDeviceContext());   // 깊이를 셰이더에서 읽는 동안 출력 쪽은 읽기 전용으로
 
@@ -1733,7 +1742,8 @@ bool ApplicationClass::Render()
 			0.25f,                               // scatter: 네온 빛을 얼마나 받을까 (0.4는 어두운 곳까지 뿌옇게 떠서 낮췄다)
 			40.0f,                              // maxDistance: 앞으로 최대 40 m까지 걷는다
 			SCREEN_NEAR, SCREEN_DEPTH,          // near 0.3, far 1000
-			m_SceneRT->GetDepthSRV());          // 장면 깊이
+			m_SceneRT->GetDepthSRV(),           // 장면 깊이
+			froxelSRV);                         // 안개 상자 (nullptr이면 레이 마칭)
 
 		ID3D11ShaderResourceView* nullFroxelSRV = nullptr;
 		m_Direct3D->GetDeviceContext()->PSSetShaderResources(1, 1, &nullFroxelSRV);   // t1 비우기

@@ -46,7 +46,8 @@ public:
 	bool Render(ID3D11DeviceContext* deviceContext,
 		XMMATRIX viewMatrix, XMMATRIX projectionMatrix, XMFLOAT3 cameraPos,
 		XMFLOAT3 fogColor, float density, float scatter, float maxDistance,
-		float nearZ, float farZ, ID3D11ShaderResourceView* depthSRV);
+		float nearZ, float farZ, ID3D11ShaderResourceView* depthSRV,
+		ID3D11ShaderResourceView* froxelSRV);   // nullptr이면 레이 마칭, 있으면 안개 상자를 읽는다
 
 private:
 	bool InitializeShader(ID3D11Device*, HWND, const WCHAR*);
@@ -56,11 +57,13 @@ private:
 		XMMATRIX viewMatrix, XMMATRIX projectionMatrix, XMFLOAT3 cameraPos,
 		XMFLOAT3 fogColor, float density, float scatter, float maxDistance,
 		float nearZ, float farZ, ID3D11ShaderResourceView* depthSRV);
-	void RenderShader(ID3D11DeviceContext*);
+	void RenderShader(ID3D11DeviceContext*, ID3D11ShaderResourceView*);
 
 private:
 	ID3D11VertexShader* m_vertexShader;
 	ID3D11PixelShader* m_pixelShader;
+	ID3D11PixelShader* m_froxelPixelShader;   // 안개 상자 읽기
+	ID3D11SamplerState* m_linearSampler;
 	ID3D11Buffer* m_fogBuffer;
 };
 

@@ -4,6 +4,8 @@ VolumetricFogShaderClass::VolumetricFogShaderClass()
 {
 	m_vertexShader = 0;
 	m_pixelShader = 0;
+	m_froxelPixelShader = 0;
+	m_linearSampler = 0;
 	m_fogBuffer = 0;
 }
 
@@ -28,7 +30,8 @@ void VolumetricFogShaderClass::Shutdown()
 bool VolumetricFogShaderClass::Render(ID3D11DeviceContext* deviceContext,
 	XMMATRIX viewMatrix, XMMATRIX projectionMatrix, XMFLOAT3 cameraPos,
 	XMFLOAT3 fogColor, float density, float scatter, float maxDistance,
-	float nearZ, float farZ, ID3D11ShaderResourceView* depthSRV)
+	float nearZ, float farZ, ID3D11ShaderResourceView* depthSRV,
+	ID3D11ShaderResourceView* froxelSRV)
 {
 	bool result;
 
@@ -39,7 +42,7 @@ bool VolumetricFogShaderClass::Render(ID3D11DeviceContext* deviceContext,
 		return false;
 	}
 
-	RenderShader(deviceContext);
+	RenderShader(deviceContext, froxelSRV);
 
 	return true;
 }
@@ -104,6 +107,41 @@ bool VolumetricFogShaderClass::InitializeShader(ID3D11Device* device, HWND hwnd,
 	pixelShaderBuffer->Release();
 	pixelShaderBuffer = 0;
 
+	// 안개 상자를 읽는 픽셀 셰이더 (같은 파일의 다른 진입점)
+	result = D3DCompileFromFile(filename, NULL, NULL, "FroxelFogPS", "ps_5_0", D3D10_SHADER_ENABLE_STRICTNESS, 0,
+		&pixelShaderBuffer, &errorMessage);
+	if (FAILED(result))
+	{
+		if (errorMessage)
+		{
+			OutputShaderErrorMessage(errorMessage, hwnd, filename);
+		}
+		return false;
+	}
+
+	result = device->CreatePixelShader(pixelShaderBuffer->GetBufferPointer(), pixelShaderBuffer->GetBufferSize(), NULL, &m_froxelPixelShader);
+	pixelShaderBuffer->Release();
+	pixelShaderBuffer = 0;
+	if (FAILED(result))
+	{
+		return false;
+	}
+
+	// 이웃한 상자 사이를 이어서 읽는 샘플러. 바깥으로 나가면 맨 끝 상자를 읽는다
+	D3D11_SAMPLER_DESC samplerDesc = {};
+	samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+	samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+	samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+	samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+	samplerDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
+	samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
+
+	result = device->CreateSamplerState(&samplerDesc, &m_linearSampler);
+	if (FAILED(result))
+	{
+		return false;
+	}
+
 	// 상수 버퍼 (b1): 프레임마다 CPU가 값을 새로 쓴다
 	fogBufferDesc.Usage = D3D11_USAGE_DYNAMIC;
 	fogBufferDesc.ByteWidth = sizeof(VolumetricFogBufferType);
@@ -127,6 +165,18 @@ void VolumetricFogShaderClass::ShutdownShader()
 	{
 		m_fogBuffer->Release();
 		m_fogBuffer = 0;
+	}
+
+	if (m_linearSampler)
+	{
+		m_linearSampler->Release();
+		m_linearSampler = 0;
+	}
+
+	if (m_froxelPixelShader)
+	{
+		m_froxelPixelShader->Release();
+		m_froxelPixelShader = 0;
 	}
 
 	if (m_pixelShader)
@@ -208,17 +258,29 @@ bool VolumetricFogShaderClass::SetShaderParameters(ID3D11DeviceContext* deviceCo
 	return true;
 }
 
-void VolumetricFogShaderClass::RenderShader(ID3D11DeviceContext* deviceContext)
+void VolumetricFogShaderClass::RenderShader(ID3D11DeviceContext* deviceContext, ID3D11ShaderResourceView* froxelSRV)
 {
 	// 정점 버퍼 없이 삼각형 하나로 화면을 덮는다 (ToneMapShaderClass와 같은 방식)
 	deviceContext->IASetInputLayout(nullptr);
 	deviceContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-
 	deviceContext->VSSetShader(m_vertexShader, NULL, 0);
-	deviceContext->PSSetShader(m_pixelShader, NULL, 0);
+
+	if (froxelSRV)
+	{
+		// 안개 상자: 다 더해 둔 값을 읽는다
+		deviceContext->PSSetShader(m_froxelPixelShader, NULL, 0);
+		deviceContext->PSSetShaderResources(1, 1, &froxelSRV);   // t1
+		deviceContext->PSSetSamplers(0, 1, &m_linearSampler);    // s0
+	}
+	else
+	{
+		// 레이 마칭: 픽셀마다 걷는다
+		deviceContext->PSSetShader(m_pixelShader, NULL, 0);
+	}
+
 	deviceContext->Draw(3, 0);
 
-	// 다 그렸으면 t0를 비운다. 이 깊이 텍스처는 곧 다시 깊이 "쓰기"용으로 꽂힌다
-	ID3D11ShaderResourceView* nullSRV = nullptr;
-	deviceContext->PSSetShaderResources(0, 1, &nullSRV);
+	// 다 그렸으면 t0(깊이)와 t1(안개 상자)을 비운다. 둘 다 곧 다시 "쓰기"용으로 꽂힌다
+	ID3D11ShaderResourceView* nullSRVs[2] = { nullptr, nullptr };
+	deviceContext->PSSetShaderResources(0, 2, nullSRVs);
 }
