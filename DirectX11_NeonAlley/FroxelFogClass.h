@@ -44,21 +44,30 @@ public:
 
 	bool Initialize(ID3D11Device*, HWND);
 	void Shutdown();
-	// 상자 채우기: 뷰, 투영, 카메라 위치, 가장 먼 거리
+	// 상자 채우기: 뷰, 투영, 카메라 위치, 가장 먼 거리, 안개 색, 짙기, scatter
 	bool Compute(ID3D11DeviceContext*, XMMATRIX, XMMATRIX, XMFLOAT3, float, XMFLOAT3, float, float);
-	ID3D11ShaderResourceView* GetSRV();            // 채운 상자들을 읽기용으로 꺼내기
+	ID3D11ShaderResourceView* GetSRV();            // 다 더한 상자들을 읽기용으로 꺼내기
 
 private:
-	bool InitializeShader(ID3D11Device*, HWND, const WCHAR*);
-	bool InitializeTexture(ID3D11Device*);
+	bool InitializeShader(ID3D11Device*, HWND, const WCHAR*, const char*, ID3D11ComputeShader**);
+	bool InitializeTexture(ID3D11Device*, ID3D11Texture3D**, ID3D11UnorderedAccessView**, ID3D11ShaderResourceView**);
+	bool InitializeBuffer(ID3D11Device*);
 	void OutputShaderErrorMessage(ID3D10Blob*, HWND, const WCHAR*);
 
 private:
-	ID3D11ComputeShader* m_computeShader;
+	ID3D11ComputeShader* m_computeShader;          // 1단계: 상자마다 자기 것 담기
+	ID3D11ComputeShader* m_accumulateShader;       // 2단계: 앞에서부터 더하기
 	ID3D11Buffer* m_buffer;                        // 상수 버퍼 (CS b0)
-	ID3D11Texture3D* m_texture;                    // 상자들 (가로 × 세로 × 겹)
-	ID3D11UnorderedAccessView* m_uav;              // 쓰기용 문
-	ID3D11ShaderResourceView* m_srv;               // 읽기용 문
+
+	// 1단계의 결과: 상자마다 자기 것 (빛, 통과 비율)
+	ID3D11Texture3D* m_texture;
+	ID3D11UnorderedAccessView* m_uav;
+	ID3D11ShaderResourceView* m_srv;
+
+	// 2단계의 결과: 눈에서 여기까지의 합 (모은 빛, 남은 비율)
+	ID3D11Texture3D* m_accumulateTexture;
+	ID3D11UnorderedAccessView* m_accumulateUAV;
+	ID3D11ShaderResourceView* m_accumulateSRV;
 };
 
 #endif

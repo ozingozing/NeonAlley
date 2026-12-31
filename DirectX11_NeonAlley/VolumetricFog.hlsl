@@ -107,7 +107,7 @@ float4 VolumetricFogPS(VSOut input) : SV_TARGET
     float layer = sqrt(saturate(sceneZ / maxDistance)) * 64.0f; // 몇 m 앞 → 몇 번째 겹
     int3 box = int3(input.uv * float2(160.0f, 88.0f), min(layer, 63.0f));
     float4 fog = froxelTexture.Load(int4(box, 0));
-    return float4(fog.rgb / max(1.0f - fog.a, 0.0001f), 1.0f); // (1 − 통과 비율)로 다시 나누면 상자의 밝기
+    return float4(fog.rgb, 1.0f - fog.a); // 화면 = 모은 안개 빛 + 뒤 색 × 남은 비율
     
     float stepZ = min(sceneZ, maxDistance) / STEP_COUNT; // 상자 하나에 앞으로 가는 거리
 

@@ -40,6 +40,7 @@ cbuffer LightBufferType : register(b2)
 };
 
 RWTexture3D<float4> result : register(u0); // 결과를 적을 상자들
+Texture3D<float4> boxes : register(t0); // 상자마다 자기 것만 담은 표 (D-3d에서 읽는다)
 
 // 이 자리의 공기에 닿는 네온 빛의 합 (VolumetricFog.hlsl과 같은 함수)
 float3 FogLight(float3 worldPos)
@@ -98,4 +99,22 @@ void FroxelFogCS(uint3 id : SV_DispatchThreadID)
 
     // 자기 상자만 보고 구할 수 있는 두 가지를 적는다
     result[id] = float4(light * (1.0f - passRatio), passRatio);
+}
+
+// D-3d: 일꾼 한 명이 앞에서 뒤까지 한 줄(64겹)을 맡아, 여기까지의 합으로 바꿔 적는다
+[numthreads(8, 8, 1)]
+void FroxelAccumulateCS(uint3 id : SV_DispatchThreadID)
+{
+    float3 fogSum = float3(0.0f, 0.0f, 0.0f); // 지금까지 모은 안개 빛
+    float remain = 1.0f; // 여기까지 오며 남은 비율
+
+    for (int k = 0; k < (int) GRID.z; k++)
+    {
+        float4 box = boxes.Load(int4(id.xy, k, 0)); // rgb: 눈 쪽으로 튕기는 빛, a: 통과시키는 비율
+
+        fogSum += box.rgb * remain; // 앞 상자들을 지나며 남은 만큼만 더한다
+        remain *= box.a; // 다음 상자는 한 번 더 줄어든다
+
+        result[uint3(id.xy, k)] = float4(fogSum, remain);
+    }
 }
