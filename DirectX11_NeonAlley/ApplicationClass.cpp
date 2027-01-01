@@ -1262,7 +1262,8 @@ bool ApplicationClass::Frame(InputClass* Input)
 		else if (m_fogMode == FogMode::Froxel)
 			fogName = "BOX";
 
-		sprintf_s(m_fogText, "Fog %s D %.3f", fogName, m_fogDensity);
+		sprintf_s(m_fogText, "Fog %s D %.3f B %.2f", fogName, m_fogDensity,
+			m_gradeEnabled ? m_blackPoint : 0.0f);
 		result = m_FogText->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_fogText,
 			10, 100, 0.7f, 0.8f, 1.0f);
 		
@@ -1500,6 +1501,21 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	if (m_fogDensity < 0.0f) m_fogDensity = 0.0f;
 	if (m_fogDensity > 0.5f) m_fogDensity = 0.5f;
 
+	// ===== 색감 조정 키 =====
+	// C: 색감 조정 끄고 켜기 (전/후 비교용)
+	bool gradeKey = Input->IsKeyDown(DIK_C);
+	if (gradeKey && !m_prevGradeKey)
+	{
+		m_gradeEnabled = !m_gradeEnabled;
+		m_fogTextDirty = true;
+	}
+	m_prevGradeKey = gradeKey;
+	// Z / X: 검은 점 내리기 / 올리기
+	if (Input->IsKeyDown(DIK_Z)) { m_blackPoint -= 0.002f; m_fogTextDirty = true; }
+	if (Input->IsKeyDown(DIK_X)) { m_blackPoint += 0.002f; m_fogTextDirty = true; }
+	if (m_blackPoint < 0.0f) m_blackPoint = 0.0f;
+	if (m_blackPoint > 0.4f) m_blackPoint = 0.4f;
+
 #if NEONALLEY_DEBUG_KEYS
 	// ===== 실험용 키 (NEONALLEY_DEBUG_KEYS가 1일 때만. ApplicationClass.h 맨 위 참고) =====
 	// 5: 블러 횟수 0 → 1 → 2 → 3 → 4 → 0 (한 번 누를 때 한 칸. 누르고 있어도 한 칸만)
@@ -1563,8 +1579,8 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	}
 
 	// 5. 카메라에 적용
-	/*m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
-	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);*/
+	m_Camera->SetPosition(m_camPos.x, m_camPos.y, m_camPos.z);
+	m_Camera->SetRotation(m_pitch, m_yaw, 0.0f);
 	m_Camera->Render();
 }
 
@@ -1913,7 +1929,8 @@ bool ApplicationClass::Render()
 		m_gammaEnabled,
 		m_SceneRT->GetShaderResourceView(), // t0: 장면 (1600×900)
 		input, // t1: 블룸 결과 (800×450)
-		m_bloomEnabled ? (m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength) : 0.0f); // 블룸 세기: 끄면 0, 켜면 지금 모드의 세기); // t2: 블룸 강도. 블룸 끄면 0으로
+		m_bloomEnabled ? (m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength) : 0.0f, // 블룸 세기: 끄면 0
+		m_gradeEnabled ? m_blackPoint : 0.0f);                                              // 검은 점: 색감 조정을 끄면 0
 	if (!result)
 	{
 		return false;

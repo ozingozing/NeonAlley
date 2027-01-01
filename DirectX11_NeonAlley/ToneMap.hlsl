@@ -8,8 +8,10 @@ cbuffer ToneMapBufferType : register(b0)
 {
     float exposure;
     float toneMapEnabled;
-    float gammaEnabled; // 새로 추가 (padding 한 칸을 씀)
-    float bloomStrength; // bloom강도
+    float gammaEnabled;     // 새로 추가 (padding 한 칸을 씀)
+    float bloomStrength;    // bloom강도
+    float blackPoint;       // 여기부터는 검정으로 본다 (0이면 그대로)
+    float3 gradePadding;
 };
 
 Texture2D sceneTexture : register(t0);
@@ -42,6 +44,9 @@ float4 ToneMapPS(VSOut input) : SV_TARGET
     
     // 선형(Linear) -> sRGB 감마 인코딩 (지수로 1.0 / 2.2 제곱)
     mapped = gammaEnabled > 0.5 ? pow(max(mapped, 0.0), 1.0 / 2.2) : mapped;
+    
+    // 색감 조정 1: 검은 점 이하를 0으로 내리고, 흰색(1)은 그대로 1이 되게 늘린다
+    mapped = max(mapped - blackPoint, 0.0) / (1.0 - blackPoint);
     
     return float4(mapped, 1.0);
 }
