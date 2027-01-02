@@ -304,13 +304,14 @@ private:
 	bool    m_prevFogKey = false;           // F키 "누른 순간" 판단용
 	// 셰이더에 넘길 밀도: A 모드일 때만 m_fogDensity, OFF면 0 (T = e^0 = 1 → 안개 없음, 셰이더는 그대로)
 	float GetDrawFogDensity() const { return (m_fogMode == FogMode::Distance) ? m_fogDensity : 0.0f; }
-	char       m_fogText[32];              // "Fog OFF D 0.050" (15글자) + 여유
+	char       m_fogText[64];
 	TextClass* m_FogText;
 	bool       m_fogTextDirty = true;      // 값이 바뀌었을 때만 글자를 다시 만든다 (처음엔 꼭 한 번)
 
 	/////// 색감 조정 ///////
 	float m_blackPoint = 0.10f;            // 여기부터는 검정으로 본다 (Z / X)
 	float m_contrast = 1.10f;              // 대비 배수 (K / L). 1이면 그대로
+	float m_saturation = 1.30f;            // 채도 배수 (U / I). 1이면 그대로
 	bool  m_gradeEnabled = true;           // C키로 끄고 켜기
 	bool  m_prevGradeKey = false;
 

@@ -12,7 +12,8 @@ cbuffer ToneMapBufferType : register(b0)
     float bloomStrength;    // bloom강도
     float blackPoint;       // 여기부터는 검정으로 본다 (0이면 그대로)
     float contrast;         // 대비 배수 (1이면 그대로)
-    float2 gradePadding;
+    float saturation;       // 채도 배수 (1이면 그대로, 0이면 흑백)
+    float gradePadding;
 };
 
 Texture2D sceneTexture : register(t0);
@@ -52,6 +53,10 @@ float4 ToneMapPS(VSOut input) : SV_TARGET
     // 색감 조정 2: 기준 밝기에서 떨어진 거리를 contrast배로 늘린다 (1이면 그대로)
     const float contrastPivot = 0.3; // 밤 장면이라 화면 대부분이 0.5보다 어두워서 기준을 낮췄다
     mapped = saturate(contrastPivot + (mapped - contrastPivot) * contrast);
+    
+    // 색감 조정 3: 그 색의 회색에서 떨어진 거리를 saturation배로 늘린다 (1이면 그대로, 0이면 흑백)
+    float gray = dot(mapped, float3(0.2126, 0.7152, 0.0722));
+    mapped = saturate(gray + (mapped - gray) * saturation);
     
     return float4(mapped, 1.0);
 }

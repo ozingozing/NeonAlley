@@ -265,7 +265,7 @@ bool ApplicationClass::Initialize(int screenWidth, int screenHeight, HWND hwnd)
 	sprintf_s(m_fogText, "Fog");
 	m_FogText = new TextClass;
 	result = m_FogText->Initialize(m_Direct3D->GetDevice(), m_Direct3D->GetDeviceContext(),
-		screenWidth, screenHeight, 32, m_Font, m_fogText, 10, 100, 0.7f, 0.8f, 1.0f);
+		screenWidth, screenHeight, 64, m_Font, m_fogText, 10, 100, 0.7f, 0.8f, 1.0f);
 	if (!result)
 	{
 		MessageBox(hwnd, L"Could not initialize the fog text object.", L"Error", MB_OK);
@@ -1262,9 +1262,10 @@ bool ApplicationClass::Frame(InputClass* Input)
 		else if (m_fogMode == FogMode::Froxel)
 			fogName = "BOX";
 
-		sprintf_s(m_fogText, "Fog %s D %.3f B %.2f K %.2f", fogName, m_fogDensity,
+		sprintf_s(m_fogText, "Fog %s D %.3f B %.2f K %.2f S %.2f", fogName, m_fogDensity,
 			m_gradeEnabled ? m_blackPoint : 0.0f,
-			m_gradeEnabled ? m_contrast : 1.0f);
+			m_gradeEnabled ? m_contrast : 1.0f,
+			m_gradeEnabled ? m_saturation : 1.0f);
 		result = m_FogText->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_fogText,
 			10, 100, 0.7f, 0.8f, 1.0f);
 		
@@ -1521,6 +1522,11 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	if (Input->IsKeyDown(DIK_L)) { m_contrast += 0.005f; m_fogTextDirty = true; }
 	if (m_contrast < 0.5f) m_contrast = 0.5f;
 	if (m_contrast > 2.0f) m_contrast = 2.0f;
+	// U / I: 채도 내리기 / 올리기
+	if (Input->IsKeyDown(DIK_U)) { m_saturation -= 0.005f; m_fogTextDirty = true; }
+	if (Input->IsKeyDown(DIK_I)) { m_saturation += 0.005f; m_fogTextDirty = true; }
+	if (m_saturation < 0.0f) m_saturation = 0.0f;
+	if (m_saturation > 2.0f) m_saturation = 2.0f;
 
 #if NEONALLEY_DEBUG_KEYS
 	// ===== 실험용 키 (NEONALLEY_DEBUG_KEYS가 1일 때만. ApplicationClass.h 맨 위 참고) =====
@@ -1937,7 +1943,8 @@ bool ApplicationClass::Render()
 		input, // t1: 블룸 결과 (800×450)
 		m_bloomEnabled ? (m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength) : 0.0f, // 블룸 세기: 끄면 0
 		m_gradeEnabled ? m_blackPoint : 0.0f,    // 검은 점: 색감 조정을 끄면 0
-		m_gradeEnabled ? m_contrast : 1.0f);     // 대비: 색감 조정을 끄면 1
+		m_gradeEnabled ? m_contrast : 1.0f,      // 대비: 색감 조정을 끄면 1
+		m_gradeEnabled ? m_saturation : 1.0f);   // 채도: 색감 조정을 끄면 1
 	if (!result)
 	{
 		return false;
