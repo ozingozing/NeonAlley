@@ -59,7 +59,7 @@ bool ToneMapShaderClass::Render(
 	float exposure, bool exposureEnable, bool gammaEnable,
 	ID3D11ShaderResourceView* sceneTexture,
 	ID3D11ShaderResourceView* bloomTexture,
-	float bloomStrength, float blackPoint)
+	float bloomStrength, float blackPoint, float contrast)
 {
 	bool result;
 
@@ -68,7 +68,7 @@ bool ToneMapShaderClass::Render(
 		deviceContext,
 		exposure, exposureEnable, gammaEnable,
 		sceneTexture, bloomTexture,
-		bloomStrength, blackPoint);
+		bloomStrength, blackPoint, contrast);
 	if (!result)
 	{
 		return false;
@@ -291,7 +291,7 @@ bool ToneMapShaderClass::SetShaderParameters(
 	float exposure, bool exposureEnable, bool gammaEnable,
 	ID3D11ShaderResourceView* sceneTexture,
 	ID3D11ShaderResourceView* bloomTexture,
-	float bloomStrength, float blackPoint)
+	float bloomStrength, float blackPoint, float contrast)
 {
 	HRESULT result;
 	D3D11_MAPPED_SUBRESOURCE mappedResource;
@@ -312,7 +312,8 @@ bool ToneMapShaderClass::SetShaderParameters(
 	dataPtr->gammaEnable = gammaEnable ? 1.0f : 0.0f;
 	dataPtr->bloomStrength = bloomStrength;
 	dataPtr->blackPoint = blackPoint;
-	dataPtr->gradePadding = XMFLOAT3(0.0f, 0.0f, 0.0f);
+	dataPtr->contrast = contrast;
+	dataPtr->gradePadding = XMFLOAT2(0.0f, 0.0f);
 
 	// 버퍼의 매핑을 해제합니다.
 	deviceContext->Unmap(m_toneMapBuffer, 0);

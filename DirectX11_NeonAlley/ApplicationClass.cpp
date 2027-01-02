@@ -1262,8 +1262,9 @@ bool ApplicationClass::Frame(InputClass* Input)
 		else if (m_fogMode == FogMode::Froxel)
 			fogName = "BOX";
 
-		sprintf_s(m_fogText, "Fog %s D %.3f B %.2f", fogName, m_fogDensity,
-			m_gradeEnabled ? m_blackPoint : 0.0f);
+		sprintf_s(m_fogText, "Fog %s D %.3f B %.2f K %.2f", fogName, m_fogDensity,
+			m_gradeEnabled ? m_blackPoint : 0.0f,
+			m_gradeEnabled ? m_contrast : 1.0f);
 		result = m_FogText->UpdateText(m_Direct3D->GetDeviceContext(), m_Font, m_fogText,
 			10, 100, 0.7f, 0.8f, 1.0f);
 		
@@ -1515,6 +1516,11 @@ void ApplicationClass::UpdateCamera(InputClass* Input)
 	if (Input->IsKeyDown(DIK_X)) { m_blackPoint += 0.002f; m_fogTextDirty = true; }
 	if (m_blackPoint < 0.0f) m_blackPoint = 0.0f;
 	if (m_blackPoint > 0.4f) m_blackPoint = 0.4f;
+	// K / L: 대비 내리기 / 올리기
+	if (Input->IsKeyDown(DIK_K)) { m_contrast -= 0.005f; m_fogTextDirty = true; }
+	if (Input->IsKeyDown(DIK_L)) { m_contrast += 0.005f; m_fogTextDirty = true; }
+	if (m_contrast < 0.5f) m_contrast = 0.5f;
+	if (m_contrast > 2.0f) m_contrast = 2.0f;
 
 #if NEONALLEY_DEBUG_KEYS
 	// ===== 실험용 키 (NEONALLEY_DEBUG_KEYS가 1일 때만. ApplicationClass.h 맨 위 참고) =====
@@ -1930,7 +1936,8 @@ bool ApplicationClass::Render()
 		m_SceneRT->GetShaderResourceView(), // t0: 장면 (1600×900)
 		input, // t1: 블룸 결과 (800×450)
 		m_bloomEnabled ? (m_bloomUseChain ? m_bloomStrengthChain : m_bloomStrength) : 0.0f, // 블룸 세기: 끄면 0
-		m_gradeEnabled ? m_blackPoint : 0.0f);                                              // 검은 점: 색감 조정을 끄면 0
+		m_gradeEnabled ? m_blackPoint : 0.0f,    // 검은 점: 색감 조정을 끄면 0
+		m_gradeEnabled ? m_contrast : 1.0f);     // 대비: 색감 조정을 끄면 1
 	if (!result)
 	{
 		return false;

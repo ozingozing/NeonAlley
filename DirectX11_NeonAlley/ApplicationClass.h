@@ -310,6 +310,7 @@ private:
 
 	/////// 색감 조정 ///////
 	float m_blackPoint = 0.10f;            // 여기부터는 검정으로 본다 (Z / X)
+	float m_contrast = 1.10f;              // 대비 배수 (K / L). 1이면 그대로
 	bool  m_gradeEnabled = true;           // C키로 끄고 켜기
 	bool  m_prevGradeKey = false;
 

@@ -21,7 +21,8 @@ public:
         float gammaEnable;   // HLSL과 같은 순서
         float bloomStrength;
         float blackPoint;       // 색감 조정: 여기부터는 검정으로 본다
-        XMFLOAT3 gradePadding;
+        float contrast;         // 색감 조정: 대비 배수 (1이면 그대로)
+        XMFLOAT2 gradePadding;
     };
 
     ToneMapShaderClass();
@@ -35,7 +36,7 @@ public:
         float exposure, bool exposureEnable, bool gammaEnable,
         ID3D11ShaderResourceView* sceneTexture,
         ID3D11ShaderResourceView* bloomTexture,
-        float bloomStrength, float blackPoint);
+        float bloomStrength, float blackPoint, float contrast);
 
 private:
     bool InitializeShader(ID3D11Device*, HWND, WCHAR* vsFilename, WCHAR* psFilename);
@@ -47,7 +48,7 @@ private:
         ID3D11DeviceContext*,
         float, bool, bool,
         ID3D11ShaderResourceView*, ID3D11ShaderResourceView*,
-        float, float);
+        float, float, float);
     // 셰이더를 사용하여 렌더링하는 함수
     void RenderShader(ID3D11DeviceContext*);
 
